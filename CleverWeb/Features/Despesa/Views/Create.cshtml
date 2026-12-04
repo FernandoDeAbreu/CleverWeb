@@ -9,44 +9,9 @@
             <h1 class="page-title">Nova despesa</h1>
         </header>
         <form asp-action="Create" method="post">
-            @Html.AntiForgeryToken()
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
             <input type="hidden" asp-for="SolicitacaoId" />
-            <div class="form-grid">
-                <div>
-                    <label asp-for="FornecedorId" class="form-label">Fornecedor</label>
-                    <select asp-for="FornecedorId" asp-items="Model.FornecedorList" class="form-select">
-                        <option value="">Selecione o fornecedor</option>
-                    </select>
-                    <span asp-validation-for="FornecedorId" class="text-danger small"></span>
-                </div>
-                <div>
-                    <label asp-for="CaixaSaida" class="form-label"></label>
-                    <select asp-for="CaixaSaida" class="form-select">
-                        <option value="1">Dízimo</option><option value="2">Oferta</option>
-                    </select>
-                    <span asp-validation-for="CaixaSaida" class="text-danger small"></span>
-                </div>
-                <div class="form-grid__wide">
-                    <label asp-for="Descricao" class="form-label"></label>
-                    <input asp-for="Descricao" class="form-control" maxlength="35" />
-                    <span asp-validation-for="Descricao" class="text-danger small"></span>
-                </div>
-                <div>
-                    <label asp-for="Valor" class="form-label"></label>
-                    <div class="input-group">
-                        <span class="input-group-text">R$</span>
-                        <input asp-for="Valor" class="form-control" type="text" inputmode="decimal"
-                               placeholder="0,00" autocomplete="off" data-currency-input data-val="false" />
-                    </div>
-                    <span asp-validation-for="Valor" class="text-danger small"></span>
-                </div>
-                <div>
-                    <label asp-for="DataPagamento" class="form-label"></label>
-                    <input asp-for="DataPagamento" class="form-control" type="date" />
-                    <span asp-validation-for="DataPagamento" class="text-danger small"></span>
-                </div>
-            </div>
+            <partial name="_CamposDespesa" model="Model" />
             <div class="form-actions">
                 <a asp-action="Index" class="btn btn-outline-secondary">Voltar</a>
                 <button type="submit" class="btn btn-primary">Salvar despesa</button>
@@ -55,5 +20,6 @@
     </section>
 </div>
 @section Scripts {
+    <script src="~/js/despesa-form.js" asp-append-version="true"></script>
     <script src="~/js/valor-monetario.js" asp-append-version="true"></script>
 }

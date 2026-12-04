@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using CleverWeb.Data;
+using CleverWeb.Features.Caixa;
 using CleverWeb.Features.Caixa.Services;
+using CleverWeb.Features.Caixa.ViewModels;
 using CleverWeb.Features.Contribuicao;
 using CleverWeb.Features.Contribuicao.Services;
 using CleverWeb.Features.Contribuicao.ViewModels;
@@ -8,6 +10,7 @@ using CleverWeb.Features.Dashboard.ViewModels;
 using CleverWeb.Features.Home;
 using CleverWeb.Features.Despesa.Services;
 using CleverWeb.Features.Despesa.ViewModels;
+using CleverWeb.Features.Shared;
 using CleverWeb.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -33,7 +36,16 @@ public class FinanceiroTests
 
         var (contribuicoes, despesas, _) = Servicos(db);
         var contribuicao = new ContribuicaoViewModel { Valor = 35.50m, TipoContribuicao = TipoContribuicao.Oferta, SolicitacaoId = Guid.NewGuid() };
-        var despesa = new DespesaViewModel { Valor = 6.40m, CaixaSaida = TipoContribuicao.Oferta, FornecedorId = fornecedor.Id, SolicitacaoId = Guid.NewGuid() };
+        var despesa = new DespesaViewModel
+        {
+            Descricao = "Despesa",
+            Valor = 6.40m,
+            CaixaSaida = TipoContribuicao.Oferta,
+            FornecedorId = fornecedor.Id,
+            SolicitacaoId = Guid.NewGuid(),
+            DataVencimento = DateTime.Today,
+            Paga = true
+        };
         var contribuicaoId = await contribuicoes.Criar(membro.Id, contribuicao);
         Assert.NotNull(contribuicaoId);
         Assert.Equal(contribuicaoId, await contribuicoes.Criar(membro.Id, contribuicao));
@@ -115,6 +127,139 @@ public class FinanceiroTests
     }
 
     [Fact]
+    public async Task HistoricoFiltraPeloPagamentoEPaginaTodoOPeriodo()
+    {
+        using var banco = new BancoTeste();
+        await using var db = banco.Abrir(1);
+        var membro = new Membro { Nome = "Membro" };
+        var janeiro = new DateTime(2027, 1, 1);
+        var fevereiro = janeiro.AddMonths(1);
+        db.Contribuicao.AddRange(Enumerable.Range(1, 20).Select(numero => new Contribuicao
+        {
+            Membro = membro, Valor = numero, DataPagamento = janeiro, DataLancamanto = janeiro.AddMinutes(numero)
+        }));
+        var fimDoMes = new Contribuicao
+        {
+            Membro = membro, Valor = 50m, DataPagamento = fevereiro.AddTicks(-1), DataLancamanto = fevereiro
+        };
+        db.Contribuicao.AddRange(fimDoMes,
+            new Contribuicao { Membro = membro, DataPagamento = janeiro.AddTicks(-1), DataLancamanto = janeiro },
+            new Contribuicao { Membro = membro, DataPagamento = fevereiro, DataLancamanto = fevereiro },
+            new Contribuicao { Membro = membro, DataPagamento = janeiro, MotivoExclusao = "Pagamento estornado" });
+        await db.SaveChangesAsync();
+
+        var (contribuicoes, _, _) = Servicos(db);
+        var controller = new ContribuicaoController(contribuicoes, db, BancoTeste.Mapper, new AcessoTeste(1));
+        var primeiraPagina = Assert.IsType<HistoricoContribuicoesViewModel>(Assert.IsType<ViewResult>(
+            await controller.Index(mes: "2027-01")).Model);
+        Assert.Equal(21, primeiraPagina.TotalRegistros);
+        Assert.Equal(20, primeiraPagina.Itens.Count);
+        Assert.Equal(fimDoMes.Id, primeiraPagina.Itens[0].Id);
+
+        var segundaPagina = Assert.IsType<HistoricoContribuicoesViewModel>(Assert.IsType<ViewResult>(
+            await controller.Index(mes: "2027-01", pagina: 2)).Model);
+        Assert.Equal(2, segundaPagina.TotalPaginas);
+        Assert.Equal(1m, Assert.Single(segundaPagina.Itens).Valor);
+
+        var ultimoDia = new DateOnly(2027, 1, 31);
+        var diario = Assert.IsType<HistoricoContribuicoesViewModel>(Assert.IsType<ViewResult>(
+            await controller.Index(periodo: IntervaloPeriodo.Diario, data: ultimoDia)).Model);
+        Assert.Equal(fimDoMes.Id, Assert.Single(diario.Itens).Id);
+
+        var personalizado = Assert.IsType<HistoricoContribuicoesViewModel>(Assert.IsType<ViewResult>(
+            await controller.Index(periodo: IntervaloPeriodo.Personalizado, inicio: ultimoDia, fim: ultimoDia.AddDays(1))).Model);
+        Assert.Equal(2, personalizado.TotalRegistros);
+        Assert.IsType<BadRequestObjectResult>(await controller.Index(periodo: IntervaloPeriodo.Personalizado,
+            inicio: ultimoDia, fim: ultimoDia.AddDays(-1)));
+    }
+
+    [Fact]
+    public async Task FiltrosDeHistoricoDeCaixaERelatorioIncluemTodoOUltimoDia()
+    {
+        using var banco = new BancoTeste();
+        await using var db = banco.Abrir(1);
+        var fim = new DateOnly(2027, 1, 31);
+        var diaSeguinte = fim.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var ultimoHorario = diaSeguinte.AddTicks(-1);
+        var membro = new Membro { Nome = "Membro" };
+        var caixa = new Caixa { TipoContribuicao = TipoContribuicao.Oferta, DtFechamento = ultimoHorario };
+        var contribuicao = new Contribuicao { Membro = membro, TipoContribuicao = TipoContribuicao.Oferta, DataPagamento = ultimoHorario, Valor = 20m };
+        db.AddRange(caixa, new Caixa { TipoContribuicao = TipoContribuicao.Oferta, DtFechamento = diaSeguinte }, contribuicao,
+            new Contribuicao { Membro = membro, TipoContribuicao = TipoContribuicao.Oferta, DataPagamento = diaSeguinte, Valor = 50m });
+        await db.SaveChangesAsync();
+
+        var (contribuicoes, _, caixas) = Servicos(db);
+        var consulta = new ConsultaPeriodo { Periodo = IntervaloPeriodo.Personalizado, Fim = fim };
+        var historico = new CaixaController(caixas);
+        var caixaFiltrado = Assert.IsType<HistoricoCaixaViewModel>(Assert.IsType<ViewResult>(
+            await historico.Index(null, null, TipoContribuicao.Oferta, consulta)).Model);
+        Assert.Null(caixaFiltrado.Periodo.Inicio);
+        Assert.Equal(caixa.Id, Assert.Single(caixaFiltrado.Itens).Id);
+
+        var controller = new ContribuicaoController(contribuicoes, db, BancoTeste.Mapper, new AcessoTeste(1));
+        var relatorio = Assert.IsType<RelatorioContribuicaoViewModel>(Assert.IsType<ViewResult>(
+            controller.Relatorio(new FiltroContribuicaoViewModel { TipoContribuicao = TipoContribuicao.Oferta }, consulta)).Model);
+        Assert.Equal(contribuicao.Id, Assert.Single(relatorio.Lista).Id);
+        Assert.Equal(20m, relatorio.Total);
+    }
+
+    [Fact]
+    public async Task RelatorioPesquisaParteDoNomeDoMembroComPeriodoETipo()
+    {
+        using var banco = new BancoTeste();
+        await using var db = banco.Abrir(1);
+        var joao = new Membro { Nome = "José João da Silva" };
+        var maria = new Membro { Nome = "Maria da Silva" };
+        var pagamento = new DateTime(2027, 1, 31, 20, 0, 0);
+        db.Contribuicao.AddRange(
+            new Contribuicao { Membro = joao, DataPagamento = pagamento, TipoContribuicao = TipoContribuicao.Oferta, Valor = 30m },
+            new Contribuicao { Membro = maria, DataPagamento = pagamento, TipoContribuicao = TipoContribuicao.Oferta, Valor = 20m },
+            new Contribuicao { Membro = joao, DataPagamento = pagamento, TipoContribuicao = TipoContribuicao.Dízimo, Valor = 90m },
+            new Contribuicao { Membro = joao, DataPagamento = pagamento.AddDays(1), TipoContribuicao = TipoContribuicao.Oferta, Valor = 80m });
+        await db.SaveChangesAsync();
+
+        var (contribuicoes, _, _) = Servicos(db);
+        var controller = new ContribuicaoController(contribuicoes, db, BancoTeste.Mapper, new AcessoTeste(1));
+        var consulta = new ConsultaPeriodo { Mes = "2027-01" };
+        var filtro = new FiltroContribuicaoViewModel { NomeMembro = "  JOAO  ", TipoContribuicao = TipoContribuicao.Oferta };
+        var resultado = Assert.IsType<RelatorioContribuicaoViewModel>(Assert.IsType<ViewResult>(controller.Relatorio(filtro, consulta)).Model);
+        Assert.Equal("JOAO", resultado.Filtro.NomeMembro);
+        Assert.Equal(joao.Nome, Assert.Single(resultado.Lista).Membro?.Nome);
+        Assert.Equal(30m, resultado.Total);
+
+        filtro.NomeMembro = "  ";
+        var semNome = Assert.IsType<RelatorioContribuicaoViewModel>(Assert.IsType<ViewResult>(controller.Relatorio(filtro, consulta)).Model);
+        Assert.Null(semNome.Filtro.NomeMembro);
+        Assert.Equal(50m, semNome.Total);
+    }
+
+    [Fact]
+    public async Task MovimentoMostraTodosOsLancamentosVinculadosAoCaixa()
+    {
+        using var banco = new BancoTeste();
+        await using var db = banco.Abrir(1);
+        var membro = new Membro { Nome = "Membro" };
+        var caixa = new Caixa { TipoContribuicao = TipoContribuicao.Oferta };
+        var outroCaixa = new Caixa { TipoContribuicao = TipoContribuicao.Oferta };
+        db.AddRange(membro, caixa, outroCaixa);
+        await db.SaveChangesAsync();
+
+        db.Contribuicao.AddRange(
+            new Contribuicao { Membro = membro, CaixaID = caixa.Id, TipoContribuicao = TipoContribuicao.Oferta, DataPagamento = DateTime.Today, Valor = 30m },
+            new Contribuicao { Membro = membro, CaixaID = caixa.Id, TipoContribuicao = TipoContribuicao.Dízimo, DataPagamento = DateTime.Today.AddMonths(-2), Valor = 20m },
+            new Contribuicao { Membro = membro, CaixaID = outroCaixa.Id, TipoContribuicao = TipoContribuicao.Oferta, DataPagamento = DateTime.Today, Valor = 90m });
+        await db.SaveChangesAsync();
+
+        var (_, _, caixas) = Servicos(db);
+        var controller = new CaixaController(caixas);
+        var movimento = Assert.IsType<RelatorioMovimentoCaixaViewModel>(Assert.IsType<ViewResult>(controller.Movimento(caixa.Id)).Model);
+        Assert.Equal(TipoContribuicao.Oferta, movimento.Caixa.TipoContribuicao);
+        Assert.Equal(new[] { 20m, 30m }, movimento.Lista.Select(item => item.Valor).OrderBy(valor => valor));
+        Assert.IsType<NotFoundResult>(controller.Movimento(0));
+        Assert.IsType<NotFoundResult>(controller.ExportarPdf(0));
+    }
+
+    [Fact]
     public async Task ReciboDisponivelGeraPdfEReciboEstornadoRetorna404()
     {
         QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
@@ -187,6 +332,8 @@ public class FinanceiroTests
         Assert.Null(contribuicao.SolicitacaoId);
         Assert.Null(despesa.SolicitacaoId);
         Assert.Equal(4.90m, despesa.Valor);
+        Assert.Equal(hoje, despesa.DataVencimento);
+        Assert.Equal(hoje, despesa.DataPagamento);
     }
 
     [Fact]
@@ -202,8 +349,8 @@ public class FinanceiroTests
         var hoje = DateTime.Today;
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO Despesa (TenantId, FornecedorId, Descricao, Valor, DataPagamento, CaixaSaida,
-                DataExclusao, CaixaId, GeradaNoFechamento)
-            VALUES (1, {fornecedor.Id}, 'Repasse histórico', {14.90m}, {hoje}, {(int)TipoContribuicao.Oferta}, {hoje}, 0, 1)
+                DataExclusao, CaixaId, GeradaNoFechamento, DataVencimento, TipoRepeticao)
+            VALUES (1, {fornecedor.Id}, 'Repasse histórico', {14.90m}, {hoje}, {(int)TipoContribuicao.Oferta}, {hoje}, 0, 1, {hoje}, 0)
             """);
 
         var (_, _, caixas) = Servicos(db);

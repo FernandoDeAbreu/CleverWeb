@@ -1,9 +1,13 @@
 @using CleverWeb.Features.Caixa.ViewModels
 @using System.Globalization
-@using static CleverWeb.Data.Shared.Enums
 @model RelatorioMovimentoCaixaViewModel
 @{
     ViewData["Title"] = "Movimento do caixa";
+    var ordemAlfabetica = StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), ignoreCase: true);
+    var movimentos = Model.Lista.OrderBy(item => item.Origem, ordemAlfabetica)
+        .ThenBy(item => item.Descricao, ordemAlfabetica)
+        .ToList();
+    var grupos = new[] { (Tipo: "Entrada", Titulo: "Contribuições"), (Tipo: "Saída", Titulo: "Despesas") };
 }
 <div class="page-shell">
     <header class="section-header">
@@ -13,7 +17,7 @@
         </div>
         <div class="page-actions">
             <a asp-action="Index" class="btn btn-outline-secondary">Voltar</a>
-            <a asp-action="ExportarPdf" asp-route-id="@Model.Filtro.CaixaId" class="btn btn-primary btn-icon">
+            <a asp-action="ExportarPdf" asp-route-id="@Model.Caixa.Id" class="btn btn-primary btn-icon">
                 <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Exportar PDF
             </a>
         </div>
@@ -38,37 +42,19 @@
         <div class="metric-card"><span class="metric-card__title">Saldo anterior</span><strong class="metric-card__value">@Model.Caixa.SaldoAnterior.ToString("C")</strong></div>
         <div class="metric-card"><span class="metric-card__title">Saldo atual</span><strong class="metric-card__value text-success">@Model.Caixa.SaldoAtual.ToString("C")</strong></div>
     </div>
-    <section class="card-panel mb-3">
-        <div class="card-panel__header"><h2>Filtros</h2></div>
-        <div class="card-body">
-            <form method="get" asp-action="Movimento" asp-route-id="@Model.Filtro.CaixaId" class="filter-grid">
-                <div>
-                    <label asp-for="Filtro.DataInicio" class="form-label">Data inicial</label>
-                    <input asp-for="Filtro.DataInicio" type="date" class="form-control" />
-                </div>
-                <div>
-                    <label asp-for="Filtro.DataFim" class="form-label">Data final</label>
-                    <input asp-for="Filtro.DataFim" type="date" class="form-control" />
-                </div>
-                <div>
-                    <label asp-for="Filtro.TipoContribuicao" class="form-label">Tipo de caixa</label>
-                    <select asp-for="Filtro.TipoContribuicao" asp-items="Html.GetEnumSelectList<TipoContribuicao>()" class="form-select">
-                        <option value="">Todos</option>
-                    </select>
-                </div>
-                <div class="page-actions">
-                    <button type="submit" class="btn btn-primary">Filtrar</button>
-                    <a asp-action="Movimento" asp-route-id="@Model.Filtro.CaixaId" class="btn btn-outline-secondary">Limpar</a>
-                </div>
-            </form>
-        </div>
-    </section>
     <section class="card-panel">
         <div class="card-panel__header">
             <h2>Lançamentos</h2>
-            <span class="card-panel__meta">@Model.Lista.Count() registro(s)</span>
+            <span class="card-panel__meta">@movimentos.Count @(movimentos.Count == 1 ? "registro" : "registros")</span>
         </div>
-        <partial name="_Movimentos" model="Model.Lista" />
+        @foreach (var grupo in grupos)
+        {
+            var itens = movimentos.Where(item => item.Tipo == grupo.Tipo);
+            <section aria-label="@grupo.Titulo">
+                <h3 class="bg-light border-bottom px-3 py-2 mb-0 fs-6 fw-semibold">@grupo.Titulo</h3>
+                <partial name="_Movimentos" model="itens" />
+            </section>
+        }
         @if (!Model.Caixa.Cancelado)
         {
             <div class="card-panel__footer">

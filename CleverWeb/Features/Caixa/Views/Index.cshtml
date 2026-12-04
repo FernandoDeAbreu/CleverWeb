@@ -1,9 +1,9 @@
 @using CleverWeb.Features.Caixa.ViewModels
-@using static CleverWeb.Data.Shared.Enums
-@model IEnumerable<CaixaViewModel>
+@using CleverWeb.Features.Shared
+@model HistoricoCaixaViewModel
 @{
     ViewData["Title"] = "Histórico de caixa";
-    var tipoSelecionado = Context.Request.Query["tipoContribuicao"].ToString();
+    var filtros = new FiltroPeriodoPorTipoViewModel(Model.Periodo, "Período de fechamento", "Index", Model.Tipo, CampoTipo: "tipoContribuicao");
 }
 <div class="page-shell">
     <header class="section-header">
@@ -11,47 +11,18 @@
         <a asp-action="Fechamento" class="btn btn-primary btn-icon"><i class="bi bi-lock" aria-hidden="true"></i> Fechar caixa</a>
     </header>
 
-    <section class="card-panel mb-3">
-        <div class="card-panel__header"><h2>Filtros</h2></div>
-        <div class="card-body">
-            <form method="get" class="filter-grid">
-                <div>
-                    <label for="dataInicio" class="form-label">Data inicial</label>
-                    <input id="dataInicio" type="date" name="dataInicio" value="@Context.Request.Query["dataInicio"]" class="form-control" />
-                </div>
-                <div>
-                    <label for="dataFim" class="form-label">Data final</label>
-                    <input id="dataFim" type="date" name="dataFim" value="@Context.Request.Query["dataFim"]" class="form-control" />
-                </div>
-                <div>
-                    <label for="tipoContribuicao" class="form-label">Tipo de caixa</label>
-                    <select id="tipoContribuicao" name="tipoContribuicao" class="form-select">
-                        <option value="">Todos</option>
-                        @foreach (var tipo in Enum.GetValues<TipoContribuicao>())
-                        {
-                            <option value="@tipo" selected="@(tipoSelecionado == tipo.ToString() || tipoSelecionado == ((int)tipo).ToString())">@tipo</option>
-                        }
-                    </select>
-                </div>
-                <div class="page-actions">
-                    <button type="submit" class="btn btn-primary">Filtrar</button>
-                    <a asp-action="Index" class="btn btn-outline-secondary">Limpar</a>
-                </div>
-            </form>
-        </div>
-    </section>
-
     <section class="card-panel">
         <div class="card-panel__header">
             <h2>Fechamentos</h2>
-            <span class="card-panel__meta">@Model.Count() registro(s)</span>
+            <span class="card-panel__meta">@Model.Itens.Count @(Model.Itens.Count == 1 ? "registro" : "registros")</span>
         </div>
+        <partial name="_FiltrosPeriodoPorTipo" model="filtros" />
         <div class="list-group list-group-flush record-list">
-            @if (!Model.Any())
+            @if (Model.Itens.Count == 0)
             {
                 <div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>Nenhum fechamento encontrado.</div>
             }
-            @foreach (var item in Model)
+            @foreach (var item in Model.Itens)
             {
                 <a asp-action="Movimento" asp-route-id="@item.Id" class="list-group-item list-group-item-action record-row">
                     <span class="record-name__icon" aria-hidden="true"><i class="bi bi-bank"></i></span>
@@ -69,3 +40,6 @@
         </div>
     </section>
 </div>
+@section Scripts {
+    <script src="~/js/seletor-periodo.js" asp-append-version="true"></script>
+}

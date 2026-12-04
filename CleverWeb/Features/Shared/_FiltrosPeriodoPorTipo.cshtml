@@ -1,0 +1,22 @@
+@using CleverWeb.Features.Shared
+@using static CleverWeb.Data.Shared.Enums
+@model FiltroPeriodoPorTipoViewModel
+@{
+    var filtros = Model.Rota(Model.Tipo, incluirPeriodo: false);
+    var seletor = new SeletorPeriodoViewModel(Model.Periodo, Model.Rotulo, filtros, Model.Acao, PermitirPeriodoAberto: true);
+    var tipos = Enum.GetValues<TipoContribuicao>().Select(tipo => (TipoContribuicao?)tipo);
+    if (Model.PermitirTodosOsTipos)
+        tipos = tipos.Prepend(null);
+}
+<div class="card-body border-bottom period-filters">
+    <partial name="_SeletorPeriodo" model="seletor" />
+    <nav class="period-options" aria-label="@Model.RotuloTipo">
+        @foreach (var tipo in tipos)
+        {
+            <a asp-action="@Model.Acao" asp-all-route-data="@Model.Rota(tipo)"
+               class="period-options__option" aria-current="@(Model.Tipo == tipo ? "true" : null)">
+                <span class="period-options__mark" aria-hidden="true"></span>@(tipo?.ToString() ?? "Todos")
+            </a>
+        }
+    </nav>
+</div>

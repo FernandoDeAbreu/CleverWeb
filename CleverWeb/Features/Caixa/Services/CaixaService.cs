@@ -23,18 +23,18 @@ namespace CleverWeb.Features.Caixa.Services
             _tenantAccessor = tenantAccessor;
         }
 
-        public RelatorioMovimentoCaixaViewModel ObterDados(int id)
+        public RelatorioMovimentoCaixaViewModel? ObterDados(int id)
         {
-            var caixa = _context.Caixa.FirstOrDefault(c => c.Id == id && c.TenantId == _tenantAccessor.CurrentTenantId);
+            if (id <= 0)
+                return null;
 
-            var filtro = new FiltroMovimentoCaixaViewModel
+            var movimento = ObterRelatorio(new FiltroMovimentoCaixaViewModel
             {
                 CaixaId = id,
-                TipoContribuicao = caixa?.TipoContribuicao,
-                DataFim = null,
                 DataInicio = null,
-            };
-            return ObterRelatorio(filtro);
+                DataFim = null
+            });
+            return movimento.Caixa.Id == id ? movimento : null;
         }
 
         public RelatorioMovimentoCaixaViewModel ObterRelatorio(FiltroMovimentoCaixaViewModel filtro)
@@ -56,14 +56,14 @@ namespace CleverWeb.Features.Caixa.Services
                                          Origem = membro != null ? membro.Nome : "Membro indisponível"
                                      };
 
-            var despesasQuery = from despesa in _context.Despesa
-                                where despesa.CaixaId == filtro.CaixaId && despesa.MotivoExclusao == null
+            var despesasQuery = from despesa in _context.DespesasPagas
+                                where despesa.CaixaId == filtro.CaixaId
                                 join fornecedor in _context.Fornecedor on despesa.FornecedorId equals fornecedor.Id into fornecedores
                                 from fornecedor in fornecedores.DefaultIfEmpty()
                                 select new
                                 {
                                     despesa.Id,
-                                    Data = despesa.DataPagamento,
+                                    Data = despesa.DataPagamento!.Value,
                                     despesa.Descricao,
                                     Valor = -despesa.Valor,
                                     Tipo = "Saída",
@@ -93,9 +93,10 @@ namespace CleverWeb.Features.Caixa.Services
             {
                 movimentoCaixa = movimentoCaixa.Where(x => x.Data >= filtro.DataInicio);
             }
-            if (filtro.DataFim.HasValue)
+            if (filtro.DataFim is { } dataFim && dataFim.Date < DateTime.MaxValue.Date)
             {
-                movimentoCaixa = movimentoCaixa.Where(x => x.Data <= filtro.DataFim);
+                var fimExclusivo = dataFim.Date.AddDays(1);
+                movimentoCaixa = movimentoCaixa.Where(x => x.Data < fimExclusivo);
             }
 
             var caixa = _context.Caixa.FirstOrDefault(c => c.Id == filtro.CaixaId && c.TenantId == tenantId);
@@ -124,9 +125,10 @@ namespace CleverWeb.Features.Caixa.Services
                 query = query.Where(c => c.DtFechamento >= dataInicio.Value.Date);
             }
 
-            if (dataFim.HasValue)
+            if (dataFim is { } fim && fim.Date < DateTime.MaxValue.Date)
             {
-                query = query.Where(c => c.DtFechamento <= dataFim.Value.Date);
+                var fimExclusivo = fim.Date.AddDays(1);
+                query = query.Where(c => c.DtFechamento < fimExclusivo);
             }
 
             var caixa = await query.OrderByDescending(c => c.DtFechamento).ToListAsync();
@@ -151,7 +153,7 @@ namespace CleverWeb.Features.Caixa.Services
             var receitas = entradas.Sum(m => m.Valor);
             var repasses = ObterRepasses(tipo, receitas);
             var variacaoLancamentos = receitas + saidas.Sum(m => m.Valor);
-            var caixaAnterior = await ObterUltimoCaixaAtivo(tipo);
+            var saldoDisponivel = await ObterSaldoAtualAsync(tipo);
             var agora = DateTime.Now;
             var caixa = new Models.Caixa
             {
@@ -159,8 +161,8 @@ namespace CleverWeb.Features.Caixa.Services
                 DtFechamento = agora,
                 DtInicial = filtro.DataInicio ?? agora,
                 DtFinal = filtro.DataFim ?? agora,
-                SaldoAnterior = caixaAnterior == null ? 0 : caixaAnterior.SaldoAtual - variacaoLancamentos,
-                SaldoAtual = (caixaAnterior?.SaldoAtual ?? variacaoLancamentos) - repasses.Sum(r => r.Valor),
+                SaldoAnterior = saldoDisponivel - variacaoLancamentos,
+                SaldoAtual = saldoDisponivel - repasses.Sum(r => r.Valor),
                 TipoContribuicao = tipo,
                 UsuarioId = usuarioId
             };
@@ -194,6 +196,7 @@ namespace CleverWeb.Features.Caixa.Services
                         TenantId = caixa.TenantId,
                         CaixaId = caixa.Id,
                         CaixaSaida = tipo,
+                        DataVencimento = agora.Date,
                         DataPagamento = agora,
                         Descricao = repasse.Descricao,
                         Valor = repasse.Valor,
@@ -228,8 +231,22 @@ namespace CleverWeb.Features.Caixa.Services
                 caixaAtual.SaldoAtual += variacao;
         }
 
-        private Task<Models.Caixa?> ObterUltimoCaixaAtivo(TipoContribuicao tipo) => _context.Caixa
-            .Where(c => c.TipoContribuicao == tipo && !c.Cancelado)
+        public async Task<decimal> ObterSaldoAtualAsync(TipoContribuicao tipo)
+        {
+            var caixaAtual = await ObterUltimoCaixaAtivo(tipo);
+            if (caixaAtual != null)
+                return caixaAtual.SaldoAtual;
+
+            var entradas = await _context.Contribuicao
+                .Where(c => c.CaixaID == 0 && c.TipoContribuicao == tipo && c.MotivoExclusao == null)
+                .Select(c => c.Valor).ToListAsync();
+            var saidas = await _context.DespesasPagas.Where(d => d.CaixaId == 0 && d.CaixaSaida == tipo)
+                .Select(d => d.Valor).ToListAsync();
+            return entradas.Sum() - saidas.Sum();
+        }
+
+        private Task<Models.Caixa?> ObterUltimoCaixaAtivo(TipoContribuicao? tipo, int? ignorarId = null) => _context.Caixa
+            .Where(c => c.TipoContribuicao == tipo && !c.Cancelado && c.Id != ignorarId)
             .OrderByDescending(c => c.Id)
             .FirstOrDefaultAsync();
 
@@ -250,8 +267,6 @@ namespace CleverWeb.Features.Caixa.Services
             if (caixa.Cancelado)
                 throw new InvalidOperationException("Este fechamento já foi cancelado.");
 
-            var valorEstornado = caixa.SaldoAtual - caixa.SaldoAnterior;
-
             var contribuicoes = await _context.Contribuicao
                 .Where(c => c.CaixaID == id && c.TenantId == tenantId)
                 .ToListAsync();
@@ -263,7 +278,16 @@ namespace CleverWeb.Features.Caixa.Services
                 .Where(d => d.CaixaId == id && d.TenantId == tenantId)
                 .ToListAsync();
 
-            var despesasAutomaticas = despesas.Where(EhDespesaAutomatica).ToList();
+            var despesasAutomaticas = despesas.Where(d => d.GeradaNoFechamento).ToList();
+            var caixaVigente = await ObterUltimoCaixaAtivo(caixa.TipoContribuicao);
+            var caixaRestante = await ObterUltimoCaixaAtivo(caixa.TipoContribuicao, id);
+            if (caixaVigente != null && caixaRestante != null)
+            {
+                var repassesCancelados = despesasAutomaticas.Where(d => d.DataPagamento.HasValue && d.MotivoExclusao == null)
+                    .Sum(d => d.Valor);
+                caixaRestante.SaldoAtual = caixaVigente.SaldoAtual + repassesCancelados;
+            }
+
             _context.Despesa.RemoveRange(despesasAutomaticas);
 
             foreach (var despesa in despesas.Except(despesasAutomaticas))
@@ -275,33 +299,8 @@ namespace CleverWeb.Features.Caixa.Services
             caixa.UsuarioCancelamentoId = usuarioId;
             caixa.MotivoCancelamento = motivo;
 
-            if (valorEstornado != 0)
-            {
-                var fechamentosPosteriores = await _context.Caixa
-                    .Where(c => c.TenantId == tenantId
-                        && c.TipoContribuicao == caixa.TipoContribuicao
-                        && c.Id > caixa.Id
-                        && !c.Cancelado)
-                    .ToListAsync();
-
-                foreach (var fechamentoPosterior in fechamentosPosteriores)
-                {
-                    fechamentoPosterior.SaldoAnterior -= valorEstornado;
-                    fechamentoPosterior.SaldoAtual -= valorEstornado;
-                }
-            }
-
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
-        }
-
-        private static bool EhDespesaAutomatica(Models.Despesa despesa)
-        {
-            return despesa.GeradaNoFechamento
-                || despesa.Descricao.StartsWith("10% - Saída para convenção", StringComparison.OrdinalIgnoreCase)
-                || despesa.Descricao.StartsWith("40% - Saída para sede", StringComparison.OrdinalIgnoreCase)
-                || despesa.Descricao.StartsWith("30% - Auxílo eclesiástico", StringComparison.OrdinalIgnoreCase)
-                || despesa.Descricao.StartsWith("Secretaria de missões IEADA", StringComparison.OrdinalIgnoreCase);
         }
 
         public byte[] ExportarPdf(RelatorioMovimentoCaixaViewModel relatorioContribuicao)

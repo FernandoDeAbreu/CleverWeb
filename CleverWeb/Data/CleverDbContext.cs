@@ -18,8 +18,11 @@ namespace CleverWeb.Data
         public DbSet<Membro> Membro { get; set; } = null!;
         public DbSet<Contribuicao> Contribuicao { get; set; } = null!;
         public DbSet<Despesa> Despesa { get; set; } = null!;
+        public DbSet<RecorrenciaDespesa> RecorrenciaDespesa { get; set; } = null!;
         public DbSet<Fornecedor> Fornecedor { get; set; } = null!;
         public DbSet<Caixa> Caixa { get; set; } = null!;
+
+        public IQueryable<Despesa> DespesasPagas => Despesa.Where(d => d.DataPagamento != null && d.MotivoExclusao == null);
 
         private int? CurrentTenantId => _tenantAccessor.CurrentTenantId;
         private const string TenantIdProperty = nameof(Models.Membro.TenantId);
@@ -90,6 +93,8 @@ namespace CleverWeb.Data
             modelBuilder.Entity<Despesa>(b =>
             {
                 b.HasIndex(c => new { c.TenantId, c.SolicitacaoId }).IsUnique();
+                b.HasOne(c => c.Recorrencia).WithMany().HasForeignKey(c => c.RecorrenciaId)
+                    .OnDelete(DeleteBehavior.Restrict);
                 b.HasOne(c => c.Fornecedor)
                  .WithMany(m => m.Despesas)
                  .HasForeignKey(c => c.FornecedorId)
@@ -98,6 +103,14 @@ namespace CleverWeb.Data
                  .WithMany(t => t.Despesas)
                  .HasForeignKey(c => c.TenantId)
                  .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<RecorrenciaDespesa>(b =>
+            {
+                b.HasIndex(r => new { r.TenantId, r.ProximoVencimento });
+                b.HasOne(r => r.Tenant).WithMany().HasForeignKey(r => r.TenantId).OnDelete(DeleteBehavior.Restrict);
+                b.HasOne(r => r.Fornecedor).WithMany().HasForeignKey(r => r.FornecedorId).OnDelete(DeleteBehavior.Restrict);
+                b.HasQueryFilter(r => r.TenantId == CurrentTenantId);
             });
 
             modelBuilder.Entity<Fornecedor>(b =>

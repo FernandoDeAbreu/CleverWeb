@@ -132,7 +132,10 @@ namespace CleverWeb.Migrations
                     b.Property<DateTime>("DataExclusao")
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("DataPagamento")
+                    b.Property<DateTime?>("DataPagamento")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DataVencimento")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Descricao")
@@ -148,11 +151,23 @@ namespace CleverWeb.Migrations
                     b.Property<string>("MotivoExclusao")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("NumeroParcela")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("QuantidadeParcelas")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("RecorrenciaId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid?>("SolicitacaoId")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("TenantId")
                         .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TipoRepeticao")
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal>("Valor")
@@ -161,6 +176,8 @@ namespace CleverWeb.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FornecedorId");
+
+                    b.HasIndex("RecorrenciaId");
 
                     b.HasIndex("TenantId", "SolicitacaoId")
                         .IsUnique();
@@ -225,6 +242,44 @@ namespace CleverWeb.Migrations
                     b.HasIndex("TenantId");
 
                     b.ToTable("Membro");
+                });
+
+            modelBuilder.Entity("CleverWeb.Models.RecorrenciaDespesa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CaixaSaida")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DiaVencimento")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FornecedorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ProximoVencimento")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FornecedorId");
+
+                    b.HasIndex("TenantId", "ProximoVencimento");
+
+                    b.ToTable("RecorrenciaDespesa");
                 });
 
             modelBuilder.Entity("CleverWeb.Models.Tenant", b =>
@@ -342,6 +397,11 @@ namespace CleverWeb.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("CleverWeb.Models.RecorrenciaDespesa", "Recorrencia")
+                        .WithMany()
+                        .HasForeignKey("RecorrenciaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("CleverWeb.Models.Tenant", "Tenant")
                         .WithMany("Despesas")
                         .HasForeignKey("TenantId")
@@ -349,6 +409,8 @@ namespace CleverWeb.Migrations
                         .IsRequired();
 
                     b.Navigation("Fornecedor");
+
+                    b.Navigation("Recorrencia");
 
                     b.Navigation("Tenant");
                 });
@@ -371,6 +433,25 @@ namespace CleverWeb.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("CleverWeb.Models.RecorrenciaDespesa", b =>
+                {
+                    b.HasOne("CleverWeb.Models.Fornecedor", "Fornecedor")
+                        .WithMany()
+                        .HasForeignKey("FornecedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CleverWeb.Models.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Fornecedor");
 
                     b.Navigation("Tenant");
                 });

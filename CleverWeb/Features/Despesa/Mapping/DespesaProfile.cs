@@ -7,7 +7,9 @@ namespace CleverWeb.Features.Despesa.Mapping
     {
         public DespesaProfile()
         {
-            CreateMap<Models.Despesa, DespesaViewModel>().ReverseMap();
+            CreateMap<Models.Despesa, DespesaViewModel>()
+                .ForMember(vm => vm.Paga, conf => conf.MapFrom(d => d.DataPagamento.HasValue))
+                .ForMember(vm => vm.Prevista, conf => conf.Ignore());
         }
     }
 }

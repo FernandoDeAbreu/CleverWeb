@@ -3,6 +3,7 @@ using CleverWeb.Data;
 using CleverWeb.Features.Contribuicao.Services;
 using CleverWeb.Features.Contribuicao.ViewModels;
 using CleverWeb.Features.Membro.ViewModels;
+using CleverWeb.Features.Shared;
 using CleverWeb.Infrastructure.Tenant;
 using CleverWeb.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -29,38 +30,50 @@ namespace CleverWeb.Features.Contribuicao
             _tenantAccessor = tenantAccessor;
         }
    
-        public async Task<IActionResult> Index()
+        [HttpGet]
+        public async Task<IActionResult> Index(int pagina = 1, string? mes = null, IntervaloPeriodo periodo = IntervaloPeriodo.Mensal,
+            DateOnly? data = null, DateOnly? inicio = null, DateOnly? fim = null, CancellationToken cancellationToken = default)
         {
+            if (!ModelState.IsValid)
+                return BadRequest("Informe um período de pagamento válido.");
+
+            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            var (filtro, erro) = FiltroPeriodo.DaConsulta(periodo, hoje, mes, data, inicio, fim);
+            if (filtro == null)
+                return BadRequest(erro);
+
             var tenantId = _tenantAccessor.CurrentTenantId ?? 0;
+            var inicioInclusivo = filtro.InicioInclusivo.GetValueOrDefault();
+            var consulta = _db.Contribuicao.AsNoTracking()
+                .Where(c => c.MotivoExclusao == null && c.TenantId == tenantId && c.DataPagamento >= inicioInclusivo);
+            if (filtro.FimExclusivo is { } fimExclusivo)
+                consulta = consulta.Where(c => c.DataPagamento < fimExclusivo);
 
-            var Contribuicao = await _db.Contribuicao.Where(c => c.MotivoExclusao == null && c.TenantId == tenantId)
-                 .Include(c => c.Membro)
-                .AsNoTracking()
-                .OrderByDescending(m => m.DataLancamanto).Take(20)
-                .ToListAsync();
+            const int registrosPorPagina = 20;
+            var totalRegistros = await consulta.CountAsync(cancellationToken);
+            var totalPaginas = Math.Max(1, (totalRegistros + registrosPorPagina - 1) / registrosPorPagina);
+            pagina = Math.Clamp(pagina, 1, totalPaginas);
+            var contribuicoes = await consulta.Include(c => c.Membro)
+                .OrderByDescending(c => c.DataLancamanto).ThenByDescending(c => c.Id)
+                .Skip((pagina - 1) * registrosPorPagina).Take(registrosPorPagina)
+                .ToListAsync(cancellationToken);
 
-            var vm = _mapper.Map<List<ContribuicaoViewModel>>(Contribuicao);
-            return View(vm);
+            return View(new HistoricoContribuicoesViewModel(
+                _mapper.Map<List<ContribuicaoViewModel>>(contribuicoes), filtro, pagina, totalPaginas, totalRegistros));
         }
 
-        public async Task<IActionResult> MembroList(string? nome)
+        [HttpGet]
+        public async Task<IActionResult> MembroList(string? nome, CancellationToken cancellationToken = default)
         {
             var tenantId = _tenantAccessor.CurrentTenantId ?? 0;
 
-            var consulta = _db.Membro
-                .Where(m => m.TenantId == tenantId);
-
-            if (!string.IsNullOrWhiteSpace(nome))
-                consulta = consulta.Where(m => m.Nome.Contains(nome));
-
-            var Membro = await consulta
-                .AsNoTracking()
+            var membros = await _db.Membro.AsNoTracking()
+                .Where(m => m.TenantId == tenantId)
                 .OrderBy(m => m.Nome)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
-            ViewBag.NomePesquisa = nome;
-            var vm = _mapper.Map<List<MembroViewModel>>(Membro);
-            return View(vm);
+            ViewBag.NomePesquisa = nome?.Trim();
+            return View(_mapper.Map<List<MembroViewModel>>(membros));
         }
 
         public IActionResult Create(int id)
@@ -145,18 +158,39 @@ namespace CleverWeb.Features.Contribuicao
             return document == null ? NotFound() : File(document, "application/pdf", $"Recibo-{id}.pdf");
         }
 
-        public IActionResult Relatorio(FiltroContribuicaoViewModel filtro)
+        [HttpGet]
+        public IActionResult Relatorio(FiltroContribuicaoViewModel filtro, [FromQuery] ConsultaPeriodo consulta)
         {
-            var vm = _contribuicaoService.ObterRelatorio(filtro);
-            return View(vm);
+            var (relatorio, erro) = PrepararRelatorio(filtro, consulta);
+            return relatorio == null ? BadRequest(erro) : View(relatorio);
         }
 
-        public IActionResult ExportarPdf(FiltroContribuicaoViewModel filtro)
+        [HttpGet]
+        public IActionResult ExportarPdf(FiltroContribuicaoViewModel filtro, [FromQuery] ConsultaPeriodo consulta)
         {
-            var vm = _contribuicaoService.ObterRelatorio(filtro);
-            var pdf =  _contribuicaoService.ExportarPdf(vm);
+            var (relatorio, erro) = PrepararRelatorio(filtro, consulta);
+            if (relatorio == null)
+                return BadRequest(erro);
+
+            var pdf = _contribuicaoService.ExportarPdf(relatorio);
             return File(pdf, "application/pdf", "Contribuicoes.pdf");
         }
 
+        private (RelatorioContribuicaoViewModel? Relatorio, string? Erro) PrepararRelatorio(
+            FiltroContribuicaoViewModel filtro, ConsultaPeriodo consulta)
+        {
+            if (!ModelState.IsValid)
+                return (null, "Informe um período e um tipo de contribuição válidos.");
+
+            var (periodo, erro) = consulta.Resolver(filtro.DataInicio, filtro.DataFim);
+            if (periodo == null)
+                return (null, erro);
+
+            filtro.DataInicio = periodo.InicioInclusivo;
+            filtro.DataFim = periodo.DataFinal;
+            var relatorio = _contribuicaoService.ObterRelatorio(filtro);
+            relatorio.Periodo = periodo;
+            return (relatorio, null);
+        }
     }
 }

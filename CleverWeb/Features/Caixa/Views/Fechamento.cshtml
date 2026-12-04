@@ -1,9 +1,11 @@
 @using CleverWeb.Features.Caixa.ViewModels
+@using CleverWeb.Features.Shared
 @using System.Globalization
-@using static CleverWeb.Data.Shared.Enums
 @model RelatorioMovimentoCaixaViewModel
 @{
     ViewData["Title"] = "Fechamento de caixa";
+    var filtros = new FiltroPeriodoPorTipoViewModel(Model.Periodo, "Período do fechamento", "Fechamento", Model.Filtro.TipoContribuicao,
+        PermitirTodosOsTipos: false);
     var totalEntradas = Model.Lista.Where(x => x.Tipo == "Entrada").Sum(x => x.Valor);
     var totalSaidas = Model.Lista.Where(x => x.Tipo == "Saída").Sum(x => Math.Abs(x.Valor));
     var saldoCaixa = totalEntradas - totalSaidas;
@@ -20,24 +22,7 @@
         </div>
     </header>
     <section class="card-panel mb-3">
-        <div class="card-panel__header"><h2>Filtros</h2></div>
-        <div class="card-body">
-            <form method="get" class="filter-grid">
-                <div>
-                    <label asp-for="Filtro.TipoContribuicao" class="form-label">Tipo de caixa</label>
-                    <select asp-for="Filtro.TipoContribuicao" asp-items="Html.GetEnumSelectList<TipoContribuicao>()" class="form-select"></select>
-                </div>
-                <div>
-                    <label asp-for="Filtro.DataInicio" class="form-label">Data inicial</label>
-                    <input asp-for="Filtro.DataInicio" type="date" class="form-control" />
-                </div>
-                <div>
-                    <label asp-for="Filtro.DataFim" class="form-label">Data final</label>
-                    <input asp-for="Filtro.DataFim" type="date" class="form-control" />
-                </div>
-                <div class="page-actions"><button type="submit" class="btn btn-primary">Filtrar</button></div>
-            </form>
-        </div>
+        <partial name="_FiltrosPeriodoPorTipo" model="filtros" />
     </section>
 
     <div class="metric-grid metric-grid--three mb-3">
@@ -72,7 +57,7 @@
                             {
                                 @(Model.Filtro.DataInicio?.ToString("dd/MM/yyyy") ?? "Início")
                                 <span class="mx-1">—</span>
-                                @(Model.Filtro.DataFim?.ToString("dd/MM/yyyy") ?? "Hoje")
+                                @(Model.Filtro.DataFim?.ToString("dd/MM/yyyy") ?? "Sem data final")
                             }
                             else
                             {
@@ -106,9 +91,9 @@
 
                     <form asp-action="FecharCaixa" method="post" class="d-inline">
                         @Html.AntiForgeryToken()
-                        <input type="hidden" asp-for="Filtro.TipoContribuicao" />
-                        <input type="hidden" asp-for="Filtro.DataInicio" />
-                        <input type="hidden" asp-for="Filtro.DataFim" />
+                        <input type="hidden" name="Filtro.TipoContribuicao" value="@Model.Filtro.TipoContribuicao" />
+                        <input type="hidden" name="Filtro.DataInicio" value="@(Model.Periodo.Inicio is { } inicio ? FiltroPeriodo.DataNaUrl(inicio) : "")" />
+                        <input type="hidden" name="Filtro.DataFim" value="@(Model.Periodo.Fim is { } fim ? FiltroPeriodo.DataNaUrl(fim) : "")" />
                         <button type="submit" class="btn btn-danger">
                             <i class="bi bi-check-circle me-1"></i> Confirmar fechamento
                         </button>
@@ -119,3 +104,6 @@
     </div>
 
 </div>
+@section Scripts {
+    <script src="~/js/seletor-periodo.js" asp-append-version="true"></script>
+}

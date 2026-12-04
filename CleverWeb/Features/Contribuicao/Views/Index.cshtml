@@ -1,7 +1,9 @@
 @using CleverWeb.Features.Contribuicao.ViewModels
-@model IEnumerable<ContribuicaoViewModel>
+@using CleverWeb.Features.Shared
+@model HistoricoContribuicoesViewModel
 @{
     ViewData["Title"] = "Histórico de contribuições";
+    var seletor = new SeletorPeriodoViewModel(Model.Periodo, "Período de pagamento");
 }
 <div class="page-shell">
     <header class="section-header">
@@ -10,15 +12,18 @@
     </header>
     <section class="card-panel">
         <div class="card-panel__header">
-            <h2>Lançamentos recentes</h2>
-            <span class="card-panel__meta">@Model.Count() registro(s)</span>
+            <h2>Lançamentos</h2>
+            <span class="card-panel__meta">@Model.TotalRegistros @(Model.TotalRegistros == 1 ? "registro" : "registros")</span>
+        </div>
+        <div class="card-body border-bottom period-filters">
+            <partial name="_SeletorPeriodo" model="seletor" />
         </div>
         <div class="list-group list-group-flush record-list">
-            @if (!Model.Any())
+            @if (Model.Itens.Count == 0)
             {
-                <div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>Nenhuma contribuição lançada.</div>
+                <div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>Nenhuma contribuição neste período.</div>
             }
-            @foreach (var item in Model)
+            @foreach (var item in Model.Itens)
             {
                 <a asp-action="Details" asp-route-id="@item.Id" class="list-group-item list-group-item-action record-row">
                     <span class="record-name__icon" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
@@ -38,5 +43,24 @@
                 </a>
             }
         </div>
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav class="card-panel__footer" aria-label="Páginas de contribuições">
+                <span class="card-panel__meta">Página @Model.Pagina de @Model.TotalPaginas</span>
+                <div class="page-actions">
+                    @if (Model.Pagina > 1)
+                    {
+                        <a asp-action="Index" asp-all-route-data="@Model.Periodo.ParaRota()" asp-route-pagina="@(Model.Pagina - 1)" class="btn btn-outline-secondary">Anterior</a>
+                    }
+                    @if (Model.Pagina < Model.TotalPaginas)
+                    {
+                        <a asp-action="Index" asp-all-route-data="@Model.Periodo.ParaRota()" asp-route-pagina="@(Model.Pagina + 1)" class="btn btn-outline-secondary">Próxima</a>
+                    }
+                </div>
+            </nav>
+        }
     </section>
 </div>
+@section Scripts {
+    <script src="~/js/seletor-periodo.js" asp-append-version="true"></script>
+}

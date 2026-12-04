@@ -6,6 +6,7 @@ using CleverWeb.Features.Contribuicao.ViewModels;
 using CleverWeb.Infrastructure.Tenant;
 using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
+using System.Globalization;
 
 namespace CleverWeb.Features.Contribuicao.Services
 {
@@ -67,13 +68,25 @@ namespace CleverWeb.Features.Contribuicao.Services
                 query = query.Where(x => x.TipoContribuicao == filtro.TipoContribuicao);
             if (filtro.DataInicio.HasValue)
                 query = query.Where(x => x.DataPagamento >= filtro.DataInicio);
-            if (filtro.DataFim.HasValue)
-                query = query.Where(x => x.DataPagamento <= filtro.DataFim);
+            if (filtro.DataFim is { } fim && fim.Date < DateTime.MaxValue.Date)
+            {
+                var fimExclusivo = fim.Date.AddDays(1);
+                query = query.Where(x => x.DataPagamento < fimExclusivo);
+            }
+
+            filtro.NomeMembro = string.IsNullOrWhiteSpace(filtro.NomeMembro) ? null : filtro.NomeMembro.Trim();
+            var contribuicoes = query.AsEnumerable();
+            if (filtro.NomeMembro is { } nome)
+            {
+                var comparador = CultureInfo.GetCultureInfo("pt-BR").CompareInfo;
+                const CompareOptions opcoes = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+                contribuicoes = contribuicoes.Where(c => c.Membro is { } membro && comparador.IndexOf(membro.Nome, nome, opcoes) >= 0);
+            }
 
             return new RelatorioContribuicaoViewModel
             {
                 Filtro = filtro,
-                Lista = _mapper.Map<List<ContribuicaoViewModel>>(query.ToList())
+                Lista = _mapper.Map<List<ContribuicaoViewModel>>(contribuicoes)
             };
         }
 

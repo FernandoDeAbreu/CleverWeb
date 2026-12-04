@@ -13,7 +13,13 @@ namespace CleverWeb.Models
         public decimal Valor { get; set; }
         public Guid? SolicitacaoId { get; set; }
 
-        public DateTime DataPagamento { get; set; } 
+        public DateTime DataVencimento { get; set; }
+        public DateTime? DataPagamento { get; set; }
+        public TipoRepeticaoDespesa TipoRepeticao { get; set; }
+        public int? NumeroParcela { get; set; }
+        public int? QuantidadeParcelas { get; set; }
+        public int? RecorrenciaId { get; set; }
+        public RecorrenciaDespesa? Recorrencia { get; set; }
 
         public TipoContribuicao CaixaSaida { get; set; }
 

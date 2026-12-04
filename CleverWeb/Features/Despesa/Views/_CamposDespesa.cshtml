@@ -1,0 +1,68 @@
+@model CleverWeb.Features.Despesa.ViewModels.DespesaViewModel
+@using static CleverWeb.Data.Shared.Enums
+@{
+    var novo = Model.Id == 0;
+}
+<div class="form-grid" data-expense-fields>
+    <div>
+        <label asp-for="FornecedorId" class="form-label">Fornecedor</label>
+        <select asp-for="FornecedorId" asp-items="Model.FornecedorList" class="form-select">
+            <option value="">Selecione o fornecedor</option>
+        </select>
+        <span asp-validation-for="FornecedorId" class="text-danger small"></span>
+    </div>
+    <div>
+        <label asp-for="CaixaSaida" class="form-label"></label>
+        <select asp-for="CaixaSaida" asp-items="Html.GetEnumSelectList<TipoContribuicao>()" class="form-select"></select>
+        <span asp-validation-for="CaixaSaida" class="text-danger small"></span>
+    </div>
+    <div class="form-grid__wide">
+        <label asp-for="Descricao" class="form-label"></label>
+        <input asp-for="Descricao" class="form-control" maxlength="35" />
+        <span asp-validation-for="Descricao" class="text-danger small"></span>
+    </div>
+    @if (novo)
+    {
+        <div>
+            <label asp-for="TipoRepeticao" class="form-label"></label>
+            <select asp-for="TipoRepeticao" asp-items="Html.GetEnumSelectList<TipoRepeticaoDespesa>()"
+                    class="form-select" data-expense-repeat aria-controls="parcelas">
+            </select>
+            <span asp-validation-for="TipoRepeticao" class="text-danger small"></span>
+        </div>
+        <div id="parcelas">
+            <label asp-for="QuantidadeParcelas" class="form-label"></label>
+            <input asp-for="QuantidadeParcelas" type="number" min="2" class="form-control" />
+            <span asp-validation-for="QuantidadeParcelas" class="text-danger small"></span>
+        </div>
+    }
+    <div>
+        <label asp-for="Valor" class="form-label">@(novo && Model.TipoRepeticao == TipoRepeticaoDespesa.Parcelada ? "Valor total" : "Valor")</label>
+        <div class="input-group">
+            <span class="input-group-text">R$</span>
+            <input asp-for="Valor" class="form-control" type="text" inputmode="decimal"
+                   placeholder="0,00" autocomplete="off" data-currency-input data-val="false" />
+        </div>
+        <span asp-validation-for="Valor" class="text-danger small"></span>
+    </div>
+    <div>
+        <label asp-for="DataVencimento" class="form-label">@(novo && Model.TipoRepeticao != TipoRepeticaoDespesa.Única ? "Primeiro vencimento" : "Vencimento")</label>
+        <input asp-for="DataVencimento" type="date" class="form-control" />
+        <span asp-validation-for="DataVencimento" class="text-danger small"></span>
+    </div>
+    <div class="form-grid__wide">
+        <div class="form-check form-switch">
+            <input asp-for="Paga" class="form-check-input" data-expense-paid aria-controls="data-pagamento" />
+            <label asp-for="Paga" class="form-check-label"></label>
+        </div>
+        @if (novo)
+        {
+            <small class="form-text" id="pagamento-primeira">Para uma despesa recorrente ou parcelada, esta baixa vale para a primeira ocorrência.</small>
+        }
+    </div>
+    <div id="data-pagamento">
+        <label asp-for="DataPagamento" class="form-label"></label>
+        <input asp-for="DataPagamento" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" />
+        <span asp-validation-for="DataPagamento" class="text-danger small"></span>
+    </div>
+</div>

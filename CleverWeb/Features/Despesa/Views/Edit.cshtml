@@ -1,0 +1,25 @@
+@model CleverWeb.Features.Despesa.ViewModels.DespesaViewModel
+@{
+    ViewData["Title"] = "Editar despesa";
+}
+<div class="page-shell">
+    <section class="form-card">
+        <header class="form-card__header">
+            <span class="record-name__icon" aria-hidden="true"><i class="bi bi-pencil"></i></span>
+            <h1 class="page-title">Editar despesa</h1>
+        </header>
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <input type="hidden" asp-for="Id" />
+            <partial name="_CamposDespesa" model="Model" />
+            <div class="form-actions">
+                <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Voltar</a>
+                <button type="submit" class="btn btn-primary">Salvar alterações</button>
+            </div>
+        </form>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/js/despesa-form.js" asp-append-version="true"></script>
+    <script src="~/js/valor-monetario.js" asp-append-version="true"></script>
+}

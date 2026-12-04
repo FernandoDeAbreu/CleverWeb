@@ -76,7 +76,9 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<ContribuicaoService>();
 builder.Services.AddScoped<DespesaService>();
+builder.Services.AddScoped<RecorrenciaDespesaService>();
 builder.Services.AddScoped<CaixaService>();
+builder.Services.AddHostedService<RecorrenciaDespesaJob>();
 
 
 var app = builder.Build();

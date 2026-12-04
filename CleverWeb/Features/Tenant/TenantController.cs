@@ -161,6 +161,7 @@ namespace CleverWeb.Features.Tenant
                 || _db.Membro.IgnoreQueryFilters().Any(x => x.TenantId == id)
                 || _db.Contribuicao.IgnoreQueryFilters().Any(x => x.TenantId == id)
                 || _db.Despesa.IgnoreQueryFilters().Any(x => x.TenantId == id)
+                || _db.RecorrenciaDespesa.IgnoreQueryFilters().Any(x => x.TenantId == id)
                 || _db.Fornecedor.IgnoreQueryFilters().Any(x => x.TenantId == id)
                 || _db.Caixa.IgnoreQueryFilters().Any(x => x.TenantId == id);
 

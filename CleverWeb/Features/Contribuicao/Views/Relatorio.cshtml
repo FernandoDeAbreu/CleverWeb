@@ -1,43 +1,45 @@
 @using CleverWeb.Features.Contribuicao.ViewModels
-@using static CleverWeb.Data.Shared.Enums
+@using CleverWeb.Features.Shared
 @model RelatorioContribuicaoViewModel
 @{
     ViewData["Title"] = "Relatório de contribuições";
+    const string campoNome = "Filtro.NomeMembro";
+    var adicionais = Model.Filtro.NomeMembro is { } termo ? new Dictionary<string, string> { [campoNome] = termo } : null;
+    var filtros = new FiltroPeriodoPorTipoViewModel(Model.Periodo, "Período de pagamento", "Relatorio", Model.Filtro.TipoContribuicao,
+        RotuloTipo: "Tipo de contribuição", FiltrosAdicionais: adicionais);
+    var rotaPdf = filtros.Rota(filtros.Tipo);
+    var rotaBusca = new Dictionary<string, string>(rotaPdf);
+    rotaBusca.Remove(campoNome);
 }
 <div class="page-shell">
-    <header class="section-header"><h1 class="page-title">Relatório de contribuições</h1></header>
-    <section class="card-panel mb-3">
-        <div class="card-panel__header"><h2>Filtros</h2></div>
-        <div class="card-body">
-            <form method="get" class="filter-grid">
-                <div>
-                    <label asp-for="Filtro.TipoContribuicao" class="form-label">Tipo</label>
-                    <select asp-for="Filtro.TipoContribuicao" asp-items="Html.GetEnumSelectList<TipoContribuicao>()" class="form-select">
-                        <option value="">Todos</option>
-                    </select>
-                </div>
-                <div>
-                    <label asp-for="Filtro.DataInicio" class="form-label">Data inicial</label>
-                    <input asp-for="Filtro.DataInicio" type="date" class="form-control" />
-                </div>
-                <div>
-                    <label asp-for="Filtro.DataFim" class="form-label">Data final</label>
-                    <input asp-for="Filtro.DataFim" type="date" class="form-control" />
-                </div>
-                <div class="page-actions">
-                    <button type="submit" class="btn btn-primary">Filtrar</button>
-                    <button type="submit" asp-action="ExportarPdf" formmethod="get" class="btn btn-outline-secondary btn-icon">
-                        <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Exportar PDF
-                    </button>
-                </div>
-            </form>
-        </div>
-    </section>
-
+    <header class="section-header">
+        <h1 class="page-title">Relatório de contribuições</h1>
+        <a asp-action="ExportarPdf" asp-all-route-data="@rotaPdf" class="btn btn-outline-secondary btn-icon">
+            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Exportar PDF
+        </a>
+    </header>
     <section class="card-panel mb-3">
         <div class="card-panel__header">
             <h2>Total do período</h2>
             <strong class="record-row__amount text-success">@Model.Total.ToString("C")</strong>
+        </div>
+        <partial name="_FiltrosPeriodoPorTipo" model="filtros" />
+        <div class="card-body">
+            <form asp-action="Relatorio" method="get" class="d-flex flex-wrap align-items-end gap-2" role="search" aria-label="Buscar membro no relatório">
+                @foreach (var (chave, valor) in rotaBusca)
+                {
+                    <input type="hidden" name="@chave" value="@valor" />
+                }
+                <div class="flex-grow-1">
+                    <label for="relatorio-nome-membro" class="form-label">Nome do membro</label>
+                    <input id="relatorio-nome-membro" type="search" name="@campoNome" value="@Model.Filtro.NomeMembro" class="form-control" />
+                </div>
+                <button type="submit" class="btn btn-primary">Buscar</button>
+                @if (Model.Filtro.NomeMembro is not null)
+                {
+                    <a asp-action="Relatorio" asp-all-route-data="@rotaBusca" class="btn btn-outline-secondary">Limpar nome</a>
+                }
+            </form>
         </div>
     </section>
     <section class="card-panel">
@@ -56,7 +58,7 @@
                     <span class="record-name__icon" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
                     <div class="record-row__info">
                         <span class="record-name__title">@(item.Membro?.Nome ?? "Membro indisponível")</span>
-                        <span class="record-name__subtitle">@item.TipoContribuicao · @item.DataLancamanto.ToString("dd/MM/yyyy")</span>
+                        <span class="record-name__subtitle">@item.TipoContribuicao · @item.DataPagamento.ToString("dd/MM/yyyy")</span>
                     </div>
                     <span class="record-row__amount text-success">@item.Valor.ToString("C")</span>
                 </div>
@@ -64,3 +66,6 @@
         </div>
     </section>
 </div>
+@section Scripts {
+    <script src="~/js/seletor-periodo.js" asp-append-version="true"></script>
+}

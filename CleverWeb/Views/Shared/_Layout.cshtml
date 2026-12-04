@@ -1,5 +1,6 @@
 @{
-    var tenantName = User.FindFirst("tenant_name")?.Value ?? "CleverWeb";
+    const string nomeAplicacao = "Gestão IEADA";
+    var tenantName = User.FindFirst("tenant_name")?.Value ?? nomeAplicacao;
     var usuario = User.FindFirst("member_name")?.Value ?? User.Identity?.Name;
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var autenticado = User.Identity?.IsAuthenticated == true;
@@ -26,8 +27,8 @@
         {
             <aside class="app-sidebar">
                 <a asp-controller="Dashboard" asp-action="Index" class="app-brand">
-                    <span class="brand-badge" aria-hidden="true">C</span>
-                    <span>CleverWeb</span>
+                    <span class="brand-badge" aria-hidden="true">G</span>
+                    <span>@nomeAplicacao</span>
                 </a>
                 <partial name="_AppNavigation" />
             </aside>
@@ -50,8 +51,8 @@
                     else
                     {
                         <a asp-controller="Home" asp-action="Index" class="app-brand">
-                            <span class="brand-badge" aria-hidden="true">C</span>
-                            <span>CleverWeb</span>
+                            <span class="brand-badge" aria-hidden="true">G</span>
+                            <span>@nomeAplicacao</span>
                         </a>
                         <a asp-controller="Auth" asp-action="Login" class="btn btn-primary">Entrar</a>
                     }

@@ -1,0 +1,60 @@
+@model CleverWeb.Features.Despesa.ViewModels.RecorrenciaDespesaViewModel
+@using static CleverWeb.Data.Shared.Enums
+@{
+    ViewData["Title"] = "Editar despesa fixa";
+}
+<div class="page-shell">
+    <section class="form-card">
+        <header class="form-card__header">
+            <span class="record-name__icon" aria-hidden="true"><i class="bi bi-arrow-repeat"></i></span>
+            <div>
+                <h1 class="page-title">Editar despesa fixa</h1>
+                <p>As alterações valem para as próximas ocorrências geradas.</p>
+            </div>
+        </header>
+        <form asp-action="EditarRecorrencia" asp-route-id="@Model.Id" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <input type="hidden" asp-for="Id" />
+            <div class="form-grid">
+                <div class="form-grid__wide">
+                    <label asp-for="Descricao" class="form-label"></label>
+                    <input asp-for="Descricao" maxlength="35" class="form-control" />
+                    <span asp-validation-for="Descricao" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label asp-for="FornecedorId" class="form-label"></label>
+                    <select asp-for="FornecedorId" asp-items="Model.FornecedorList" class="form-select"></select>
+                    <span asp-validation-for="FornecedorId" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label asp-for="CaixaSaida" class="form-label"></label>
+                    <select asp-for="CaixaSaida" asp-items="Html.GetEnumSelectList<TipoContribuicao>()" class="form-select"></select>
+                    <span asp-validation-for="CaixaSaida" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label asp-for="Valor" class="form-label"></label>
+                    <div class="input-group">
+                        <span class="input-group-text">R$</span>
+                        <input asp-for="Valor" class="form-control" type="text" inputmode="decimal" data-currency-input data-val="false" />
+                    </div>
+                    <span asp-validation-for="Valor" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label asp-for="DiaVencimento" class="form-label"></label>
+                    <input asp-for="DiaVencimento" class="form-control" type="number" min="1" max="31" />
+                    <span asp-validation-for="DiaVencimento" class="text-danger small"></span>
+                </div>
+            </div>
+            <div class="form-actions">
+                <a asp-action="Recorrencias" class="btn btn-outline-secondary">Voltar</a>
+                <button type="submit" class="btn btn-primary">Salvar alterações</button>
+            </div>
+        </form>
+        <form asp-action="EncerrarRecorrencia" asp-route-id="@Model.Id" method="post" class="form-actions">
+            <button type="submit" class="btn btn-outline-danger">Encerrar recorrência</button>
+        </form>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/js/valor-monetario.js" asp-append-version="true"></script>
+}

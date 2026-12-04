@@ -31,21 +31,6 @@ namespace CleverWeb.Features.Home
             var tenantId = User.FindFirst("tenant_id")?.Value;
             var tenantFilter = string.IsNullOrWhiteSpace(tenantId) ? 0 : int.Parse(tenantId);
 
-            var dizimo = await _db.Caixa
-                  .Where(c => c.TenantId == tenantFilter && !c.Cancelado)
-                  .OrderByDescending(x => x.Id)
-                  .FirstOrDefaultAsync(c => c.TipoContribuicao == TipoContribuicao.Dízimo) ?? new Models.Caixa();
-
-            var oferta = await _db.Caixa
-                  .Where(c => c.TenantId == tenantFilter && !c.Cancelado)
-                  .OrderByDescending(x => x.Id)
-                  .FirstOrDefaultAsync(c => c.TipoContribuicao == TipoContribuicao.Oferta) ?? new Models.Caixa(); 
-
-            var missao = await _db.Caixa
-                  .Where(c => c.TenantId == tenantFilter && !c.Cancelado)
-                  .OrderByDescending(x => x.Id)
-                  .FirstOrDefaultAsync(c => c.TipoContribuicao == TipoContribuicao.Missão) ?? new Models.Caixa(); 
-
             var filto = new FiltroMovimentoCaixaViewModel {
                 DataInicio = DateTime.Now.AddDays(-7),
                 DataFim = DateTime.Now.AddDays(1),
@@ -63,9 +48,10 @@ namespace CleverWeb.Features.Home
                 .Where(c => c.TenantId == tenantFilter && c.MotivoExclusao == null && c.DataPagamento >= inicioSeteDias)
                 .Select(c => new { c.DataPagamento, c.Valor })
                 .ToListAsync();
-            var despesasSeteDias = await _db.Despesa
-                .Where(d => d.TenantId == tenantFilter && d.MotivoExclusao == null && d.DataPagamento >= inicioSeteDias)
-                .Select(d => new { d.DataPagamento, d.Valor })
+            var fimSeteDias = hoje.AddDays(1);
+            var despesasSeteDias = await _db.DespesasPagas
+                .Where(d => d.TenantId == tenantFilter && d.DataPagamento >= inicioSeteDias && d.DataPagamento < fimSeteDias)
+                .Select(d => new { DataPagamento = d.DataPagamento!.Value, d.Valor })
                 .ToListAsync();
 
             var entradasPorPeriodo = periodos.Select(periodo => contribuicoesSeteDias
@@ -77,9 +63,9 @@ namespace CleverWeb.Features.Home
 
             var dashboard = new DashboardViewModel
             {
-                SaldoCaixaDizimo = dizimo.SaldoAtual,
-                SaldoCaixaOfertas = oferta.SaldoAtual,
-                SaldoCaixaMissao = missao.SaldoAtual,
+                SaldoCaixaDizimo = await _caixaService.ObterSaldoAtualAsync(TipoContribuicao.Dízimo),
+                SaldoCaixaOfertas = await _caixaService.ObterSaldoAtualAsync(TipoContribuicao.Oferta),
+                SaldoCaixaMissao = await _caixaService.ObterSaldoAtualAsync(TipoContribuicao.Missão),
                 EntradasUltimosSeteDias = contribuicoesSeteDias.Sum(item => item.Valor),
                 SaidasUltimosSeteDias = despesasSeteDias.Sum(item => item.Valor),
                 Periodos = periodos.Select(periodo => periodo.ToString("dd/MM", CultureInfo.InvariantCulture)).ToList(),

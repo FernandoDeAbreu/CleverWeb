@@ -1,43 +1,114 @@
+@using System.Globalization
 @using CleverWeb.Features.Despesa.ViewModels
-@model IEnumerable<DespesaViewModel>
+@using CleverWeb.Features.Shared
+@model ListaDespesasViewModel
 @{
     ViewData["Title"] = "Despesas";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var opcoes = new[] { (Valor: (string?)null, Texto: "Todas"), (Valor: "pendentes", Texto: "Pendentes"), (Valor: "pagas", Texto: "Pagas") };
+    var rotuloStatus = Model.Status switch
+    {
+        "pendentes" => "Total pendente",
+        "pagas" => "Total pago",
+        _ => "Total"
+    };
+    var rotuloPeriodo = Model.Periodo.Intervalo switch
+    {
+        IntervaloPeriodo.Diario => "do dia",
+        IntervaloPeriodo.Semanal => "da semana",
+        IntervaloPeriodo.Personalizado => "do período",
+        _ => "do mês"
+    };
+    var filtrosAdicionais = Model.Status is { } status ? new Dictionary<string, string> { ["status"] = status } : null;
+    var seletor = new SeletorPeriodoViewModel(Model.Periodo, "Período de vencimento", filtrosAdicionais);
 }
 <div class="page-shell">
     <header class="section-header">
         <h1 class="page-title">Despesas</h1>
-        <a asp-action="Create" class="btn btn-primary btn-icon"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nova despesa</a>
+        <div class="page-actions">
+            <a asp-action="Recorrencias" class="btn btn-outline-secondary btn-icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Despesas fixas</a>
+            <a asp-action="Create" class="btn btn-primary btn-icon"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nova despesa</a>
+        </div>
     </header>
 
     <section class="card-panel">
         <div class="card-panel__header">
-            <h2>Lançamentos</h2>
-            <span class="card-panel__meta">@Model.Count() registro(s)</span>
+            <div>
+                <h2>Lançamentos</h2>
+                <span class="card-panel__meta">@Model.TotalRegistros @(Model.TotalRegistros == 1 ? "registro" : "registros")</span>
+            </div>
+            <div class="text-end">
+                <span class="card-panel__meta d-block">@rotuloStatus @rotuloPeriodo</span>
+                <strong class="record-row__amount">@Model.ValorTotal.ToString("C", cultura)</strong>
+            </div>
+        </div>
+        <div class="card-body border-bottom period-filters">
+            <partial name="_SeletorPeriodo" model="seletor" />
+            <nav class="period-options" aria-label="Status do pagamento">
+                @foreach (var opcao in opcoes)
+                {
+                    <a asp-action="Index" asp-all-route-data="@Model.Periodo.ParaRota()" asp-route-status="@opcao.Valor"
+                       class="period-options__option" aria-current="@(Model.Status == opcao.Valor ? "true" : null)">
+                        <span class="period-options__mark" aria-hidden="true"></span>@opcao.Texto
+                    </a>
+                }
+            </nav>
         </div>
         <div class="list-group list-group-flush record-list">
-            @if (!Model.Any())
+            @if (Model.Itens.Count == 0)
             {
-                <div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>Nenhuma despesa lançada.</div>
+                <div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>Nenhuma despesa encontrada.</div>
             }
-            @foreach (var item in Model)
+            @foreach (var item in Model.Itens)
             {
-                <a asp-action="Details" asp-route-id="@item.Id" class="list-group-item list-group-item-action record-row">
+                <a asp-action="@(item.Prevista ? "EditarRecorrencia" : "Details")"
+                   asp-route-id="@(item.Prevista ? item.RecorrenciaId : item.Id)"
+                   title="@(item.Prevista ? "Editar despesa fixa" : null)"
+                   class="list-group-item list-group-item-action record-row">
                     <span class="record-name__icon" aria-hidden="true"><i class="bi bi-receipt"></i></span>
                     <div class="record-row__info">
-                        <span class="record-name__title">@(item.Fornecedor?.Descricao ?? item.Descricao)</span>
-                        <span class="record-name__subtitle">@item.CaixaSaida · @item.Descricao</span>
+                        <span class="record-name__title">@item.Descricao</span>
+                        <span class="record-name__subtitle">@item.Fornecedor?.Descricao · @item.CaixaSaida</span>
                         <span class="record-name__subtitle">
-                            @item.DataPagamento.ToString("dd/MM/yyyy")
-                            @if (item.CaixaId > 0)
+                            Vence em @(item.DataVencimento?.ToString("dd/MM/yyyy"))
+                            @if (item.NumeroParcela.HasValue)
                             {
-                                <span class="status-pill inactive ms-1">Caixa fechado</span>
+                                <span> · Parcela @item.NumeroParcela/@item.QuantidadeParcelas</span>
+                            }
+                            else if (item.RecorrenciaId.HasValue)
+                            {
+                                <span> · @(item.Prevista ? "Fixa · Prevista" : "Fixa")</span>
                             }
                         </span>
+                        <span class="status-pill @(item.Paga ? "" : "inactive")">@(item.Paga ? "Paga" : "Pendente")</span>
+                        @if (item.CaixaId > 0)
+                        {
+                            <span class="status-pill inactive">Caixa fechado</span>
+                        }
                     </div>
-                    <span class="record-row__amount text-danger">@item.Valor.ToString("C")</span>
+                    <span class="record-row__amount @(item.Paga ? "text-danger" : "text-muted")">@item.Valor.ToString("C")</span>
                     <i class="bi bi-chevron-right text-muted" aria-hidden="true"></i>
                 </a>
             }
         </div>
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav class="card-panel__footer" aria-label="Páginas de despesas">
+                <span class="card-panel__meta">Página @Model.Pagina de @Model.TotalPaginas · @Model.TotalRegistros registros</span>
+                <div class="page-actions">
+                    @if (Model.Pagina > 1)
+                    {
+                        <a asp-action="Index" asp-all-route-data="@Model.Periodo.ParaRota()" asp-route-status="@Model.Status" asp-route-pagina="@(Model.Pagina - 1)" class="btn btn-outline-secondary">Anterior</a>
+                    }
+                    @if (Model.Pagina < Model.TotalPaginas)
+                    {
+                        <a asp-action="Index" asp-all-route-data="@Model.Periodo.ParaRota()" asp-route-status="@Model.Status" asp-route-pagina="@(Model.Pagina + 1)" class="btn btn-outline-secondary">Próxima</a>
+                    }
+                </div>
+            </nav>
+        }
     </section>
 </div>
+@section Scripts {
+    <script src="~/js/seletor-periodo.js" asp-append-version="true"></script>
+}
