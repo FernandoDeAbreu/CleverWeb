@@ -32,17 +32,17 @@ namespace CleverWeb.Features.Home
             var tenantFilter = string.IsNullOrWhiteSpace(tenantId) ? 0 : int.Parse(tenantId);
 
             var dizimo = await _db.Caixa
-                  .Where(c => c.TenantId == tenantFilter)
+                  .Where(c => c.TenantId == tenantFilter && !c.Cancelado)
                   .OrderByDescending(x => x.Id)
                   .FirstOrDefaultAsync(c => c.TipoContribuicao == TipoContribuicao.Dízimo) ?? new Models.Caixa();
 
             var oferta = await _db.Caixa
-                  .Where(c => c.TenantId == tenantFilter)
+                  .Where(c => c.TenantId == tenantFilter && !c.Cancelado)
                   .OrderByDescending(x => x.Id)
                   .FirstOrDefaultAsync(c => c.TipoContribuicao == TipoContribuicao.Oferta) ?? new Models.Caixa(); 
 
             var missao = await _db.Caixa
-                  .Where(c => c.TenantId == tenantFilter)
+                  .Where(c => c.TenantId == tenantFilter && !c.Cancelado)
                   .OrderByDescending(x => x.Id)
                   .FirstOrDefaultAsync(c => c.TipoContribuicao == TipoContribuicao.Missão) ?? new Models.Caixa(); 
 
@@ -55,14 +55,9 @@ namespace CleverWeb.Features.Home
 
             var hoje = DateTime.Today;
             var inicioSeteDias = hoje.AddDays(-6);
-            var inicioMes = new DateTime(hoje.Year, hoje.Month, 1);
             var periodos = Enumerable.Range(0, 7)
                 .Select(indice => inicioSeteDias.AddDays(indice))
                 .ToList();
-
-            var membrosQuery = _db.Membro.Where(m => m.TenantId == tenantFilter);
-            var totalMembros = await membrosQuery.CountAsync();
-            var novosMembrosNoMes = await membrosQuery.CountAsync(m => m.DataCadastro >= inicioMes);
 
             var contribuicoesSeteDias = await _db.Contribuicao
                 .Where(c => c.TenantId == tenantFilter && c.MotivoExclusao == null && c.DataPagamento >= inicioSeteDias)
@@ -79,21 +74,17 @@ namespace CleverWeb.Features.Home
             var saidasPorPeriodo = periodos.Select(periodo => despesasSeteDias
                 .Where(item => item.DataPagamento.Date == periodo.Date)
                 .Sum(item => item.Valor)).ToList();
-            var membrosPorPeriodo = periodos.Select(periodo => membrosQuery.Count(m => m.DataCadastro.Date == periodo.Date)).ToList();
 
             var dashboard = new DashboardViewModel
             {
                 SaldoCaixaDizimo = dizimo.SaldoAtual,
                 SaldoCaixaOfertas = oferta.SaldoAtual,
-                SaldoCaixaMissao = 0,
-                TotalMembros = totalMembros,
-                NovosMembrosNoMes = novosMembrosNoMes,
+                SaldoCaixaMissao = missao.SaldoAtual,
                 EntradasUltimosSeteDias = contribuicoesSeteDias.Sum(item => item.Valor),
                 SaidasUltimosSeteDias = despesasSeteDias.Sum(item => item.Valor),
                 Periodos = periodos.Select(periodo => periodo.ToString("dd/MM", CultureInfo.InvariantCulture)).ToList(),
                 EntradasPorPeriodo = entradasPorPeriodo,
                 SaidasPorPeriodo = saidasPorPeriodo,
-                MembrosPorPeriodo = membrosPorPeriodo,
                 Lista = ultimasAtividades.Lista.Take(10)
             };
 

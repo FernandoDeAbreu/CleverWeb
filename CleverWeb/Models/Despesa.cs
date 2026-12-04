@@ -10,7 +10,8 @@ namespace CleverWeb.Models
 
         public string Descricao { get; set; } = string.Empty;
 
-        public decimal Valor { get; set; } = decimal.Parse("0,00");
+        public decimal Valor { get; set; }
+        public Guid? SolicitacaoId { get; set; }
 
         public DateTime DataPagamento { get; set; } 
 

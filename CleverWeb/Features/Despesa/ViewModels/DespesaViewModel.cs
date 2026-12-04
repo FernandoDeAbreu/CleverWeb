@@ -9,6 +9,7 @@ namespace CleverWeb.Features.Despesa.ViewModels
     {
         public int Id { get; set; }
         public int CaixaId { get; set; }
+        public Guid? SolicitacaoId { get; set; }
 
         [Display(Name = "Descrição")]
         public string Descricao { get; set; } = string.Empty;

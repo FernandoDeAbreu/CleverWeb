@@ -1,8 +1,10 @@
 ﻿using CleverWeb.Data;
+using CleverWeb.Features.Auth.Services;
 using CleverWeb.Features.Users.Services;
 using CleverWeb.Features.Users.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace CleverWeb.Features.Users
@@ -18,6 +20,10 @@ namespace CleverWeb.Features.Users
             _userService = userService;
             _db = db;
         }
+
+        private IQueryable<Models.Membro> MembrosVisiveis => User.HasClaim("is_global_admin", "true")
+            ? _db.Membro.IgnoreQueryFilters()
+            : _db.Membro;
 
         private void CarregarOpcoesTenant(RegisterUserViewModel model)
         {
@@ -49,7 +55,7 @@ namespace CleverWeb.Features.Users
                 };
             }
 
-            model.MembroOptions = _db.Membro
+            model.MembroOptions = MembrosVisiveis
                 .Where(x => x.TenantId == model.TenantId)
                 .OrderBy(x => x.Nome)
                 .Select(x => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem
@@ -91,7 +97,7 @@ namespace CleverWeb.Features.Users
                 };
             }
 
-            model.MembroOptions = _db.Membro
+            model.MembroOptions = MembrosVisiveis
                 .Where(x => x.TenantId == model.TenantId)
                 .OrderBy(x => x.Nome)
                 .Select(x => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem
@@ -135,7 +141,7 @@ namespace CleverWeb.Features.Users
             if (!_db.Tenant.Any(tenant => tenant.Id == tenantId && tenant.Ativo))
                 return BadRequest();
 
-            var membros = _db.Membro
+            var membros = MembrosVisiveis
                 .Where(membro => membro.TenantId == tenantId)
                 .OrderBy(membro => membro.Nome)
                 .Select(membro => new
@@ -183,7 +189,7 @@ namespace CleverWeb.Features.Users
                 return View(model);
             }
 
-            if (!_db.Membro.Any(x => x.Id == model.MembroId && x.TenantId == model.TenantId))
+            if (!MembrosVisiveis.Any(x => x.Id == model.MembroId && x.TenantId == model.TenantId))
             {
                 ModelState.AddModelError(nameof(model.MembroId), "O membro selecionado não pertence ao tenant informado.");
                 return View(model);
@@ -198,6 +204,12 @@ namespace CleverWeb.Features.Users
             if (!_db.Tenant.Any(x => x.Id == model.TenantId && x.Ativo))
             {
                 ModelState.AddModelError(nameof(model.TenantId), "Essa igreja/tenant não está ativa ou não existe.");
+                return View(model);
+            }
+
+            if (AuthService.SenhaAdministrativaPublicada(model.Senha))
+            {
+                ModelState.AddModelError(nameof(model.Senha), "Escolha uma senha diferente das credenciais antigas do sistema.");
                 return View(model);
             }
 
@@ -258,9 +270,15 @@ namespace CleverWeb.Features.Users
                 return View(model);
             }
 
-            if (!_db.Membro.Any(x => x.Id == model.MembroId && x.TenantId == model.TenantId))
+            if (!MembrosVisiveis.Any(x => x.Id == model.MembroId && x.TenantId == model.TenantId))
             {
                 ModelState.AddModelError(nameof(model.MembroId), "O membro selecionado não pertence ao tenant informado.");
+                return View(model);
+            }
+
+            if (!string.IsNullOrWhiteSpace(model.NovaSenha) && AuthService.SenhaAdministrativaPublicada(model.NovaSenha))
+            {
+                ModelState.AddModelError(nameof(model.NovaSenha), "Escolha uma senha diferente das credenciais antigas do sistema.");
                 return View(model);
             }
 

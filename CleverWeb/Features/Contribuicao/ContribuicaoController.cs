@@ -1,6 +1,5 @@
 ﻿using AutoMapper;
 using CleverWeb.Data;
-using CleverWeb.Features.Caixa.Services;
 using CleverWeb.Features.Contribuicao.Services;
 using CleverWeb.Features.Contribuicao.ViewModels;
 using CleverWeb.Features.Membro.ViewModels;
@@ -21,15 +20,13 @@ namespace CleverWeb.Features.Contribuicao
         private readonly ContribuicaoService _contribuicaoService;
         private readonly IMapper _mapper;
         private readonly ITenantAccessor _tenantAccessor;
-        private readonly CaixaService _caixaService;
 
-        public ContribuicaoController(ContribuicaoService contribuicaoService, CleverDbContext db, IMapper mapper, ITenantAccessor tenantAccessor, CaixaService caixaService)
+        public ContribuicaoController(ContribuicaoService contribuicaoService, CleverDbContext db, IMapper mapper, ITenantAccessor tenantAccessor)
         {
             _contribuicaoService = contribuicaoService;
             _db = db;
             _mapper = mapper;
             _tenantAccessor = tenantAccessor;
-            _caixaService = caixaService;
         }
    
         public async Task<IActionResult> Index()
@@ -68,12 +65,13 @@ namespace CleverWeb.Features.Contribuicao
 
         public IActionResult Create(int id)
         {
-            var tenantId = _tenantAccessor.CurrentTenantId ?? 0;
-            var membro = _db.Membro.FirstOrDefault(m => m.Id == id && m.TenantId == tenantId);
+            var membro = _db.Membro.AsNoTracking().FirstOrDefault(m => m.Id == id);
+            if (membro == null)
+                return NotFound();
 
-            ViewBag.Membro = membro?.Nome;
+            ViewBag.Membro = membro.Nome;
             ViewBag.MembroId = id;
-            return View(new ContribuicaoViewModel());
+            return View(new ContribuicaoViewModel { SolicitacaoId = Guid.NewGuid() });
         }
 
         [HttpPost]
@@ -81,32 +79,28 @@ namespace CleverWeb.Features.Contribuicao
         public async Task<IActionResult> Create(int membroId, ContribuicaoViewModel model)
         {
             if (!ModelState.IsValid)
-                return View(model);
-
-            var contribuicao = new Models.Contribuicao
             {
-                TenantId = _tenantAccessor.CurrentTenantId ?? 0,
-                MembroId = membroId,
-                Valor = model.Valor,
-                DataLancamanto = DateTime.UtcNow,
-                TipoContribuicao = model.TipoContribuicao,
-                FormaPagto = model.FormaPagto,
-                DataPagamento = model.DataPagamento
-            };
+                var membro = await _db.Membro.AsNoTracking().FirstOrDefaultAsync(m => m.Id == membroId);
+                if (membro == null)
+                    return NotFound();
+                ViewBag.Membro = membro.Nome;
+                ViewBag.MembroId = membro.Id;
+                return View(model);
+            }
 
-            _db.Contribuicao.Add(contribuicao);
-            await _db.SaveChangesAsync();
-            await _caixaService.AtualizarSaldoAtual(contribuicao.TipoContribuicao, contribuicao.Valor);
-
-            return RedirectToAction("Comprovante", new { id = contribuicao.Id });
+            var id = await _contribuicaoService.Criar(membroId, model);
+            return id.HasValue ? RedirectToAction(nameof(Comprovante), new { id }) : NotFound();
         }
 
         public IActionResult Details(int id)
         {
             var tenantId = _tenantAccessor.CurrentTenantId ?? 0;
             var contribuicao = _db.Contribuicao.Include(c => c.Membro).FirstOrDefault(m => m.Id == id && m.TenantId == tenantId);
-            ViewBag.MembroId = contribuicao?.MembroId;
-            ViewBag.Membro = contribuicao?.Membro.Nome;
+            if (contribuicao == null)
+                return NotFound();
+
+            ViewBag.MembroId = contribuicao.MembroId;
+            ViewBag.Membro = contribuicao.Membro?.Nome;
             var vm = _mapper.Map<ContribuicaoViewModel>(contribuicao);
             return View(vm);
         }
@@ -137,10 +131,7 @@ namespace CleverWeb.Features.Contribuicao
 
         public async Task<IActionResult> Comprovante(int id)
         {
-            var tenantId = _tenantAccessor.CurrentTenantId ?? 0;
-            var contribuicao = await _db.Contribuicao
-                .Include(c => c.Membro)
-                .FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId);
+            var contribuicao = await _contribuicaoService.ObterComprovante(id);
 
             if (contribuicao == null)
                 return NotFound();
@@ -151,10 +142,7 @@ namespace CleverWeb.Features.Contribuicao
         public async Task<IActionResult> ImprimirComprovante(int id)
         {
             var document = await _contribuicaoService.ImprimirComprovante(id);
-
-
-            return File(document, "application/pdf", $"Recibo-{id}.pdf");
-
+            return document == null ? NotFound() : File(document, "application/pdf", $"Recibo-{id}.pdf");
         }
 
         public IActionResult Relatorio(FiltroContribuicaoViewModel filtro)

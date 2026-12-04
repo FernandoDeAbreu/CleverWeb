@@ -9,24 +9,20 @@
         <div class="form-card__header">
             <span class="record-name__icon"><i class="bi bi-person-vcard"></i></span>
             <div>
-                <div class="section-header__eyebrow">Cadastro financeiro</div>
-                <h2>Novo fornecedor</h2>
-                <p>Cadastre um fornecedor para relacioná-lo às despesas.</p>
+                <h1 class="page-title">Novo fornecedor</h1>
             </div>
         </div>
 
         <form asp-action="Create" method="post" class="needs-validation" novalidate>
             @Html.AntiForgeryToken()
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
             <div class="form-section-title"><i class="bi bi-info-circle"></i> Identificação</div>
 
             <div class="row g-3">
                 <div class="col-12">
-                    <div class="form-floating">
-                        <input asp-for="Descricao" class="form-control" maxlength="200" autofocus placeholder="Descrição" />
-                        <label asp-for="Descricao"></label>
-                    </div>
+                    <label asp-for="Descricao" class="form-label"></label>
+                    <input asp-for="Descricao" class="form-control" maxlength="200" autofocus placeholder="Descrição" />
                     <span asp-validation-for="Descricao" class="text-danger small d-block mt-2"></span>
                 </div>
             </div>
@@ -40,7 +36,3 @@
         </form>
     </div>
 </div>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}

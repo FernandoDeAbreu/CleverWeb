@@ -6,10 +6,10 @@ using CleverWeb.Features.Despesa.Services;
 using CleverWeb.Features.Membro.Validators;
 using CleverWeb.Features.Users.Services;
 using CleverWeb.Infrastructure.ViewLocation;
-using CleverWeb.Models;
 using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -18,7 +18,7 @@ using Microsoft.AspNetCore.DataProtection;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(
-        new DirectoryInfo("/var/lib/cleverweb/keys"))
+        new DirectoryInfo(builder.Configuration["DataProtection:KeysPath"] ?? "/var/lib/cleverweb/keys"))
     .SetApplicationName("CleverWeb");
 var cultureInfo = new CultureInfo("pt-BR");
 cultureInfo.NumberFormat.CurrencySymbol = "R$";
@@ -52,6 +52,15 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LoginPath = "/login";
         options.AccessDeniedPath = "/login";
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var auth = context.HttpContext.RequestServices.GetRequiredService<AuthService>();
+            if (!await auth.SessaoValida(context.Principal))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync();
+            }
+        };
     });
 
 // adicionar session
@@ -74,60 +83,8 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<CleverDbContext>();
-    db.Database.Migrate();
-
-    if (!db.Tenant.Any())
-    {
-        var tenantPadrao = new Tenant
-        {
-            Nome = "Tenant Padrão",
-            Slug = "default",
-            Ativo = true,
-            DataCriacao = DateTime.UtcNow
-        };
-
-        db.Tenant.Add(tenantPadrao);
-        db.SaveChanges();
-    }
-
-    var tenantAtual = db.Tenant.First();
-
-    foreach (var usuario in db.Usuario.Where(u => u.TenantId == 0).ToList())
-    {
-        usuario.TenantId = tenantAtual.Id;
-    }
-
-    if (!db.Membro.Any(m => m.TenantId == tenantAtual.Id))
-    {
-        db.Membro.Add(new Membro
-        {
-            TenantId = tenantAtual.Id,
-            Nome = "Administrador",
-            Email = "admin@empresa.local",
-            Telefone = "(00) 00000-0000",
-            DataNascimento = DateTime.UtcNow.AddYears(-30),
-            DataCadastro = DateTime.UtcNow
-        });
-    }
-
-    db.SaveChanges();
-
-    var membroPadrao = db.Membro.FirstOrDefault(m => m.TenantId == tenantAtual.Id);
-
-    if (!db.Usuario.Any())
-    {
-        db.Usuario.Add(new Usuario
-        {
-            TenantId = tenantAtual.Id,
-            MembroId = membroPadrao?.Id ?? 0,
-            UserName = "admin",
-            PasswordHash = AuthService.HashSenha("admin123"),
-            Ativo = true,
-            IsGlobalAdmin = true
-        });
-    }
-
-    db.SaveChanges();
+    await db.Database.MigrateAsync();
+    await AdministradorInicial.ConfigurarAsync(db, scope.ServiceProvider.GetRequiredService<DbContextOptions<CleverDbContext>>(), app.Configuration);
 }
 app.UseForwardedHeaders(new ForwardedHeadersOptions
 {

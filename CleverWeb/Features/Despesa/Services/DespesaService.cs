@@ -11,14 +11,12 @@ namespace CleverWeb.Features.Despesa.Services
     public class DespesaService
     {
         private readonly CleverDbContext _db;
-        private readonly IMapper _mapper;
         private readonly ITenantAccessor _tenantAccessor;
         private readonly CaixaService _caixaService;
 
-        public DespesaService(CleverDbContext cleverDbContext, IMapper mapper, ITenantAccessor tenantAccessor, CaixaService caixaService)
+        public DespesaService(CleverDbContext cleverDbContext, ITenantAccessor tenantAccessor, CaixaService caixaService)
         {
             _db = cleverDbContext;
-            _mapper = mapper;
             _tenantAccessor = tenantAccessor;
             _caixaService = caixaService;
         }
@@ -29,6 +27,7 @@ namespace CleverWeb.Features.Despesa.Services
 
             var model = new DespesaViewModel
             {
+                SolicitacaoId = Guid.NewGuid(),
                 FornecedorList = await _db.Fornecedor
                     .Where(f => f.TenantId == tenantId)
                     .Select(c => new SelectListItem
@@ -42,13 +41,30 @@ namespace CleverWeb.Features.Despesa.Services
             return model;
         }
 
-        public async Task Create(DespesaViewModel model)
+        public async Task<bool> Create(DespesaViewModel model)
         {
-            var entidade = _mapper.Map<Models.Despesa>(model);
-            entidade.TenantId = _tenantAccessor.CurrentTenantId ?? 0;
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+            if (!await _db.Fornecedor.AnyAsync(f => f.Id == model.FornecedorId))
+                return false;
+
+            if (model.SolicitacaoId is { } solicitacao && solicitacao != Guid.Empty
+                && await _db.Despesa.AnyAsync(d => d.SolicitacaoId == solicitacao))
+                return true;
+
+            var entidade = new Models.Despesa
+            {
+                Descricao = model.Descricao,
+                Valor = model.Valor,
+                DataPagamento = model.DataPagamento,
+                CaixaSaida = model.CaixaSaida,
+                FornecedorId = model.FornecedorId,
+                SolicitacaoId = model.SolicitacaoId == Guid.Empty ? null : model.SolicitacaoId
+            };
             _db.Despesa.Add(entidade);
+            await _caixaService.AjustarSaldoAtual(entidade.CaixaSaida, -entidade.Valor);
             await _db.SaveChangesAsync();
-            await _caixaService.AtualizarSaldoAtual(entidade.CaixaSaida, -entidade.Valor);
+            await transaction.CommitAsync();
+            return true;
         }
 
         public async Task Estornar(int id, string? motivo)
@@ -57,6 +73,7 @@ namespace CleverWeb.Features.Despesa.Services
             if (string.IsNullOrWhiteSpace(motivoNormalizado) || motivoNormalizado.Length < 15)
                 throw new InvalidOperationException("O motivo do estorno deve ser informado e conter no mínimo 15 caracteres.");
 
+            await using var transaction = await _db.Database.BeginTransactionAsync();
             var tenantId = _tenantAccessor.CurrentTenantId ?? 0;
             var despesa = await _db.Despesa
                 .FirstOrDefaultAsync(d => d.Id == id && d.TenantId == tenantId);
@@ -73,20 +90,7 @@ namespace CleverWeb.Features.Despesa.Services
             if (despesa.CaixaId > 0)
                 throw new InvalidOperationException("Não é possível estornar uma despesa vinculada a um caixa já fechado. Cancele o fechamento do caixa primeiro.");
 
-            await using var transaction = await _db.Database.BeginTransactionAsync();
-
-            var caixa = despesa.CaixaId > 0
-                ? await _db.Caixa.FirstOrDefaultAsync(c => c.Id == despesa.CaixaId && c.TenantId == tenantId)
-                : await _db.Caixa
-                    .Where(c => c.TenantId == tenantId
-                        && c.TipoContribuicao == despesa.CaixaSaida
-                        && !c.Cancelado)
-                    .OrderByDescending(c => c.Id)
-                    .FirstOrDefaultAsync();
-
-            if (caixa != null && !caixa.Cancelado)
-                caixa.SaldoAtual += despesa.Valor;
-
+            await _caixaService.AjustarSaldoAtual(despesa.CaixaSaida, despesa.Valor);
             despesa.MotivoExclusao = motivoNormalizado;
             despesa.DataExclusao = DateTime.Now;
 

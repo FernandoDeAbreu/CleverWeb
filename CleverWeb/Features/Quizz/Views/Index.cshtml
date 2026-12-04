@@ -1,25 +1,26 @@
-﻿<link rel="stylesheet" href="~/css/quiz.css" />
 @model CleverWeb.Features.Quizz.Question
-
-<div class="quiz-container">
-
-    <h1>Questionário</h1>
-
-    <form method="get" asp-action="GoTo">
-        <input type="number" name="number" min="1" placeholder="Ir para nº da pergunta" style="padding:10px;border-radius:8px;border:none;width:200px;text-align:center;" />
-        <button class="next-btn" type="submit">Buscar</button>
-    </form>
-    <br />
-
-    <div class="question">@Model.Text</div>
-
-    <form method="post" asp-action="Answer">
-        @for (int i = 0; i < Model.Options.Count; i++)
-        {
-            <button class="option-btn" type="submit" name="option" value="@i">
-                @Model.Options[i]
-            </button>
-        }
-    </form>
-
+@{
+    ViewData["Title"] = "Questionário";
+}
+<div class="page-shell">
+    <section class="form-card">
+        <header class="form-card__header">
+            <span class="record-name__icon" aria-hidden="true"><i class="bi bi-question-circle"></i></span>
+            <h1 class="page-title">Questionário</h1>
+        </header>
+        <form method="get" asp-action="GoTo" class="filter-grid mb-4">
+            <div>
+                <label for="numero" class="form-label">Número da pergunta</label>
+                <input id="numero" type="number" name="number" min="1" required class="form-control" />
+            </div>
+            <div><button class="btn btn-outline-secondary" type="submit">Buscar</button></div>
+        </form>
+        <h2 class="h5 mb-3">@Model.Text</h2>
+        <form method="post" asp-action="Answer" class="question-options">
+            @for (int i = 0; i < Model.Options.Count; i++)
+            {
+                <button class="btn btn-outline-primary" type="submit" name="option" value="@i">@Model.Options[i]</button>
+            }
+        </form>
+    </section>
 </div>

@@ -1,123 +1,43 @@
-﻿@using CleverWeb.Features.Despesa.ViewModels
-@using System.Globalization
+@using CleverWeb.Features.Despesa.ViewModels
 @model IEnumerable<DespesaViewModel>
-
 @{
     ViewData["Title"] = "Despesas";
 }
+<div class="page-shell">
+    <header class="section-header">
+        <h1 class="page-title">Despesas</h1>
+        <a asp-action="Create" class="btn btn-primary btn-icon"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nova despesa</a>
+    </header>
 
-<h5 class="mb-3 fw-bold text-danger">
-    <i class="bi bi-graph-down-arrow text-danger"></i> Despesas
-</h5>
-
-@if (TempData["Success"] is string sucesso)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        @sucesso
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
-    </div>
-}
-
-@if (TempData["Error"] is string erro)
-{
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        @erro
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
-    </div>
-}
-
-<!-- Botão flutuante (ação primária) -->
-<a asp-action="Create"
-   asp-controller="Despesa"
-   class="fab-action bg-primary"
-   aria-label="Adicionar despesa">
-    <i class="bi bi-plus-lg"></i>
-</a>
-
-<div class="list-group record-list">
-    @foreach (var item in Model)
-    {
-          <a asp-action="Details"
-              asp-controller="Despesa"
-              asp-route-id="@item.Id"
-              class="list-group-item list-group-item-action record-list__item py-3">
-
-            <div class="d-flex align-items-center">
-                <div class="flex-grow-1">
-                    <div class="fw-semibold text-dark">
-                        @item.Fornecedor?.Descricao
+    <section class="card-panel">
+        <div class="card-panel__header">
+            <h2>Lançamentos</h2>
+            <span class="card-panel__meta">@Model.Count() registro(s)</span>
+        </div>
+        <div class="list-group list-group-flush record-list">
+            @if (!Model.Any())
+            {
+                <div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>Nenhuma despesa lançada.</div>
+            }
+            @foreach (var item in Model)
+            {
+                <a asp-action="Details" asp-route-id="@item.Id" class="list-group-item list-group-item-action record-row">
+                    <span class="record-name__icon" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+                    <div class="record-row__info">
+                        <span class="record-name__title">@(item.Fornecedor?.Descricao ?? item.Descricao)</span>
+                        <span class="record-name__subtitle">@item.CaixaSaida · @item.Descricao</span>
+                        <span class="record-name__subtitle">
+                            @item.DataPagamento.ToString("dd/MM/yyyy")
+                            @if (item.CaixaId > 0)
+                            {
+                                <span class="status-pill inactive ms-1">Caixa fechado</span>
+                            }
+                        </span>
                     </div>
-
-                    <small class="text-muted d-block">
-                        Cx: @item.CaixaSaida • @item.Descricao
-                    </small>
-
-                    <small class="text-muted">
-                        <i class="bi bi-calendar3"></i>
-                        @item.DataPagamento.ToString("dd/MM/yyyy")
-                        @if (item.CaixaId > 0)
-                        {
-                            <span class="ms-1 text-secondary" title="Lançamento pertence a um caixa fechado" aria-label="Lançamento pertence a um caixa fechado">
-                                <i class="bi bi-lock-fill"></i>
-                            </span>
-                        }
-                    </small>
-                </div>
-
-                <div class="text-end ms-3">
-                    <span class="fw-bold text-danger">
-                        @item.Valor.ToString("C", new CultureInfo("pt-BR"))
-                    </span>
-                </div>
-            </div>
-        </a>
-    }
+                    <span class="record-row__amount text-danger">@item.Valor.ToString("C")</span>
+                    <i class="bi bi-chevron-right text-muted" aria-hidden="true"></i>
+                </a>
+            }
+        </div>
+    </section>
 </div>
-
-
-<!-- CSS -->
-<style>
-    /* Floating Action Button */
-    .fab-action {
-        position: fixed;
-        bottom: 80px;
-        right: 16px;
-        width: 56px;
-        height: 56px;
-        border-radius: 50%;
-        color: #fff;
-        font-size: 24px;
-        box-shadow: 0 6px 12px rgba(0,0,0,.25);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 1000;
-        transition: transform .2s ease, box-shadow .2s ease;
-    }
-
-        .fab-action:active {
-            transform: scale(.95);
-        }
-
-    /* Lista */
-    .list-group-item {
-        border: 0;
-        border-bottom: 1px solid #eee;
-    }
-
-    /* Desktop refinamento */
-    media (min-width: 768px) {
-        .fab-action
-
-    {
-        bottom: 40px;
-        right: 40px;
-    }
-
-    .list-group-item {
-        border-radius: 8px;
-        margin-bottom: 8px;
-        border: 1px solid #eee;
-    }
-        
-</style>

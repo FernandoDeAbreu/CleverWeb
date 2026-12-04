@@ -1,8 +1,11 @@
-﻿@{
-    ViewData["Title"] = "Home";
+@{
+    ViewData["Title"] = "Início";
 }
-
-<div class="text-center py-4">
-    <h2 class="fw-bold text-primary mb-2">Bem-vindo</h2>
-    <p class="text-muted mb-0">Acesse as funções principais pelo menu rápido do sistema.</p>
-</div>
+<section class="card-panel">
+    <div class="card-body">
+        <header class="section-header mb-0">
+            <h1 class="page-title">CleverWeb</h1>
+            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary">Abrir painel</a>
+        </header>
+    </div>
+</section>

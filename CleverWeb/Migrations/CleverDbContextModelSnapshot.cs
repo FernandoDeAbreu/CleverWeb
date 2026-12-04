@@ -48,6 +48,7 @@ namespace CleverWeb.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("TenantId")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("TipoContribuicao")
@@ -93,7 +94,11 @@ namespace CleverWeb.Migrations
                     b.Property<string>("MotivoExclusao")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("SolicitacaoId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("TenantId")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("TipoContribuicao")
@@ -106,7 +111,8 @@ namespace CleverWeb.Migrations
 
                     b.HasIndex("MembroId");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "SolicitacaoId")
+                        .IsUnique();
 
                     b.ToTable("Contribuicao");
                 });
@@ -142,7 +148,11 @@ namespace CleverWeb.Migrations
                     b.Property<string>("MotivoExclusao")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("SolicitacaoId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("TenantId")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal>("Valor")
@@ -152,7 +162,8 @@ namespace CleverWeb.Migrations
 
                     b.HasIndex("FornecedorId");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "SolicitacaoId")
+                        .IsUnique();
 
                     b.ToTable("Despesa");
                 });
@@ -168,6 +179,7 @@ namespace CleverWeb.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("TenantId")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
@@ -205,6 +217,7 @@ namespace CleverWeb.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("TenantId")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
@@ -272,6 +285,7 @@ namespace CleverWeb.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("TenantId")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("UserName")

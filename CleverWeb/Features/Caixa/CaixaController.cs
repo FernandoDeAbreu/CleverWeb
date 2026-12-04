@@ -22,7 +22,7 @@ namespace CleverWeb.Features.Caixa
             var vm = await _caixaService.HistoricoCaixa(dataInicio, dataFim, tipoContribuicao);
             return View(vm);
         }
-        public async Task<IActionResult> Fechamento(FiltroMovimentoCaixaViewModel filtro)
+        public IActionResult Fechamento(FiltroMovimentoCaixaViewModel filtro)
         {
             if (!filtro.TipoContribuicao.HasValue)
             {
@@ -39,13 +39,17 @@ namespace CleverWeb.Features.Caixa
             return View(vm);
         }
 
-        public async Task<IActionResult> Movimento(int Id)
+        public IActionResult Movimento(int Id,
+            [FromQuery(Name = "Filtro.DataInicio")] DateTime? dataInicio,
+            [FromQuery(Name = "Filtro.DataFim")] DateTime? dataFim,
+            [FromQuery(Name = "Filtro.TipoContribuicao")] Enums.TipoContribuicao? tipoContribuicao)
         {
             var filtro = new FiltroMovimentoCaixaViewModel
             {
                 CaixaId = Id,
-                DataFim = null,
-                DataInicio = null,
+                DataFim = dataFim,
+                DataInicio = dataInicio,
+                TipoContribuicao = tipoContribuicao,
             }            ;
 
             var vm =  _caixaService.ObterRelatorio(filtro);
@@ -84,9 +88,22 @@ namespace CleverWeb.Features.Caixa
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> FecharCaixa(FiltroMovimentoCaixaViewModel filtro)
         {
-            var vm = _caixaService.ObterRelatorio(filtro);
-            await _caixaService.FecharCaixa(vm);
-            return RedirectToAction(nameof(Index));
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId) || usuarioId <= 0)
+                return Forbid();
+
+            if (!ModelState.IsValid)
+                return BadRequest();
+
+            try
+            {
+                await _caixaService.FecharCaixa(filtro, usuarioId);
+                return RedirectToAction(nameof(Index));
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["MensagemErro"] = ex.Message;
+                return RedirectToAction(nameof(Fechamento), new { filtro.TipoContribuicao, filtro.DataInicio, filtro.DataFim });
+            }
         }
     }
 }

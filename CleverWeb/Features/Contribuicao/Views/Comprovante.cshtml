@@ -1,53 +1,37 @@
-﻿
-
-<h2>Recibo de contribuição</h2>
-
-<p><strong>Membro:</strong> @Model.Membro.Nome</p>
-<p><strong>Valor:</strong> @Model.Valor.ToString("C")</p>
-<p><strong>Tipo:</strong> @Model.TipoContribuicao</p>
-<p><strong>Forma de Pagamento:</strong> @Model.FormaPagto</p>
-<p><strong>Data do Pagamento:</strong> @Model.DataPagamento?.ToString("dd/MM/yyyy")</p>
-
-<div class="container-fluid d-flex justify-content-between align-items-center align-baseline">
-    <a asp-action="Index" class="btn btn-secondary me-2">
-        <i class="bi bi-arrow-return-left"></i> Voltar
-    </a>
-   
-    <a asp-action="ImprimirComprovante" asp-route-id="@Model.Id" target="_blank" rel="noopener" class="btn btn-danger me-2">
-        <i class="bi bi-printer"></i> Reimprimir
-    </a>
-
-    <button class="btn btn-success" onclick="compartilharPdf(@Model.Id)">
-        <i class="bi bi-share"></i> Compartilhar
-    </button>
-
+@model CleverWeb.Models.Contribuicao
+@{
+    ViewData["Title"] = "Recibo de contribuição";
+}
+<div class="page-shell receipt">
+    <header class="section-header">
+        <h1 class="page-title">Recibo de contribuição</h1>
+    </header>
+    <section class="card-panel">
+        <div class="card-panel__header">
+            <h2>@(Model.Membro?.Nome ?? "Membro indisponível")</h2>
+            <span class="record-row__amount text-success">@Model.Valor.ToString("C")</span>
+        </div>
+        <div class="card-body detail-list">
+            <dl>
+                <div class="detail-list__item"><dt>Tipo</dt><dd>@Model.TipoContribuicao</dd></div>
+                <div class="detail-list__item"><dt>Forma de pagamento</dt><dd>@Model.FormaPagto</dd></div>
+                <div class="detail-list__item"><dt>Data do pagamento</dt><dd>@Model.DataPagamento.ToString("dd/MM/yyyy")</dd></div>
+            </dl>
+        </div>
+        <div class="card-panel__footer">
+            <a asp-action="Index" class="btn btn-outline-secondary">Voltar</a>
+            <div class="page-actions">
+                <a asp-action="ImprimirComprovante" asp-route-id="@Model.Id" target="_blank" rel="noopener"
+                   class="btn btn-outline-secondary btn-icon"><i class="bi bi-printer" aria-hidden="true"></i> Reimprimir PDF</a>
+                <button type="button" class="btn btn-primary btn-icon"
+                        data-compartilhar-recibo="@Url.Action("ImprimirComprovante", new { id = Model.Id })"
+                        data-arquivo-recibo="Recibo-@(Model.Id).pdf">
+                    <i class="bi bi-share" aria-hidden="true"></i> Compartilhar
+                </button>
+            </div>
+        </div>
+    </section>
 </div>
-
-<script>
-    async function compartilharPdf(id) {
-
-        if (!navigator.canShare) {
-            alert("Compartilhamento não suportado neste navegador");
-            return;
-        }
-
-        const response = await fetch(`/Contribuicao/ImprimirComprovante?id=${id}`);
-        const blob = await response.blob();
-
-        const file = new File([blob], `Recibo-${id}.pdf`, {
-            type: "application/pdf"
-        });
-
-        if (navigator.canShare({ files: [file] })) {
-            await navigator.share({
-                title: "Comprovante de Contribuição",
-                text: "Segue o comprovante em PDF",
-                files: [file]
-            });
-        } else {
-            alert("Este dispositivo não suporta compartilhamento de arquivos");
-        }
-    }
-</script>
-
-
+@section Scripts {
+    <script src="~/js/compartilhar-recibo.js" asp-append-version="true"></script>
+}

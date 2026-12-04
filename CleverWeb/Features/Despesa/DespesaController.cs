@@ -6,7 +6,6 @@ using CleverWeb.Features.Despesa.ViewModels;
 using CleverWeb.Infrastructure.Tenant;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace CleverWeb.Features.Despesa
@@ -54,23 +53,14 @@ namespace CleverWeb.Features.Despesa
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(DespesaViewModel model)
         {
-            if (!ModelState.IsValid)
-            {
-                model.FornecedorList = await _db.Fornecedor
-                    .Where(f => f.TenantId == (_tenantAccessor.CurrentTenantId ?? 0))
-                    .Select(f => new SelectListItem
-                    {
-                        Value = f.Id.ToString(),
-                        Text = f.Descricao
-                    })
-                    .ToListAsync();
+            if (ModelState.IsValid && await _despesaService.Create(model))
+                return RedirectToAction(nameof(Index));
 
-                return View(model);
-            }
+            if (ModelState.IsValid)
+                ModelState.AddModelError(nameof(model.FornecedorId), "Selecione um fornecedor da igreja atual.");
 
-            await _despesaService.Create(model);
-
-            return RedirectToAction(nameof(Index));
+            model.FornecedorList = (await _despesaService.Create()).FornecedorList;
+            return View(model);
         }
 
         [HttpGet]

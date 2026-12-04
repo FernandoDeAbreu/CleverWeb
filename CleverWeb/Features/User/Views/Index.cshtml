@@ -7,15 +7,11 @@
 <div class="page-shell">
     <div class="section-header">
         <div>
-            <div class="section-header__eyebrow"><i class="bi bi-person-gear"></i> Acesso e segurança</div>
-            <h1 class="page-title">Usuários</h1>
-            <p class="section-header__description">Gerencie quem pode acessar cada igreja.</p>
-        </div>
-    </div>
 
-    <a asp-action="Register" class="fab-action" aria-label="Adicionar usuário">
-        <i class="bi bi-person-plus-fill"></i>
-    </a>
+            <h1 class="page-title">Usuários</h1>
+        </div>
+        <a asp-action="Register" class="btn btn-primary btn-icon"><i class="bi bi-plus-lg" aria-hidden="true"></i> Novo usuário</a>
+    </div>
 
     <div class="card-panel">
         <div class="card-panel__header">
@@ -34,12 +30,19 @@
                 <tbody>
                     @foreach (var usuario in Model)
                     {
-                        <tr class="clickable-row" data-href="@Url.Action("Edit", "User", new { id = usuario.Id })">
+                        <tr>
                             <td>
                                 <div class="record-name">
                                     <span class="record-name__icon"><i class="bi bi-person-fill"></i></span>
                                     <span>
-                                        <span class="record-name__title">@usuario.UserName</span>
+                                        @if (User.HasClaim("is_global_admin", "true"))
+                                        {
+                                            <a asp-action="Edit" asp-route-id="@usuario.Id" class="record-name__title">@usuario.UserName</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="record-name__title">@usuario.UserName</span>
+                                        }
                                         <span class="record-name__subtitle">@(usuario.IsGlobalAdmin ? "Administrador global" : "Acesso da igreja")</span>
                                     </span>
                                 </div>
@@ -61,13 +64,3 @@
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        document.querySelectorAll('.clickable-row[data-href]').forEach(function (row) {
-            row.addEventListener('click', function () {
-                window.location.href = row.dataset.href;
-            });
-        });
-    </script>
-}

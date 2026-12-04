@@ -1,4 +1,4 @@
-﻿@model CleverWeb.Features.Membro.ViewModels.MembroViewModel
+@model CleverWeb.Features.Membro.ViewModels.MembroViewModel
 
 @{
     ViewData["Title"] = "Editar membro";
@@ -9,16 +9,14 @@
         <div class="form-card__header">
             <span class="record-name__icon"><i class="bi bi-person-badge"></i></span>
             <div>
-                <div class="section-header__eyebrow">Cadastro geral</div>
-                <h2>Editar membro</h2>
-                <p>Atualize os dados cadastrais do membro selecionado.</p>
+                <h1 class="page-title">Editar membro</h1>
             </div>
         </div>
 
         <form asp-action="Edit" asp-controller="Membro" method="post">
             @Html.AntiForgeryToken()
             <input type="hidden" asp-for="Id" />
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
             <div class="form-section-title"><i class="bi bi-info-circle"></i> Dados pessoais</div>
 
@@ -45,14 +43,10 @@
             <div class="form-actions">
                 <a asp-action="Index" asp-controller="Membro" class="btn btn-outline-secondary">Cancelar</a>
                 <button type="submit" class="btn btn-primary">Salvar alterações</button>
-                <button type="submit" formmethod="post" formaction="@Url.Action("DeleteConfirmed", "Membro", new { id = Model.Id })" class="btn btn-danger ms-auto" onclick="return confirm('Deseja realmente excluir este membro?');">
+                <button type="submit" formmethod="post" formaction="@Url.Action("DeleteConfirmed", "Membro", new { id = Model.Id })" class="btn btn-outline-danger ms-auto" onclick="return confirm('Deseja realmente excluir este membro?');">
                     <i class="bi bi-trash3 me-1"></i>Excluir
                 </button>
             </div>
         </form>
     </div>
 </div>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}
