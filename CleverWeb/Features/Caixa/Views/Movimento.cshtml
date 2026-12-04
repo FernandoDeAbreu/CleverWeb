@@ -1,153 +1,73 @@
-﻿@using CleverWeb.Features.Caixa.ViewModels
+@using CleverWeb.Features.Caixa.ViewModels
 @using System.Globalization
-@using static CleverWeb.Data.Shared.Enums
 @model RelatorioMovimentoCaixaViewModel
-
 @{
     ViewData["Title"] = "Movimento do caixa";
-    var filtro = Model.Filtro;
+    var ordemAlfabetica = StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), ignoreCase: true);
+    var movimentos = Model.Lista.OrderBy(item => item.Origem, ordemAlfabetica)
+        .ThenBy(item => item.Descricao, ordemAlfabetica)
+        .ToList();
+    var grupos = new[] { (Tipo: "Entrada", Titulo: "Contribuições"), (Tipo: "Saída", Titulo: "Despesas") };
 }
+<div class="page-shell">
+    <header class="section-header">
+        <div>
+            <h1 class="page-title">Movimento do caixa</h1>
+            <p class="section-header__description">@Model.Caixa.TipoContribuicao</p>
+        </div>
+        <div class="page-actions">
+            <a asp-action="Index" class="btn btn-outline-secondary">Voltar</a>
+            <a asp-action="ExportarPdf" asp-route-id="@Model.Caixa.Id" class="btn btn-primary btn-icon">
+                <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Exportar PDF
+            </a>
+        </div>
+    </header>
 
-<div class="container py-4">
-    @if (TempData["MensagemSucesso"] is string mensagemSucesso)
+    @if (Model.Caixa.Cancelado)
     {
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="bi bi-check-circle me-1"></i> @mensagemSucesso
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
-        </div>
-    }
-
-    @if (TempData["MensagemErro"] is string mensagemErro)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="bi bi-exclamation-triangle me-1"></i> @mensagemErro
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
-        </div>
-    }
-
-    <div class="d-flex align-items-center mb-4">
-        <i class="bi bi-clipboard-data fs-3 text-primary me-2"></i>
-        <h2 class="mb-0 fw-bold">Movimento do caixa</h2>
-    </div>
-
-    <div class="card shadow-sm border-0 mb-4">
-        <div class="card-body">
-            <form method="get" asp-action="Movimento" asp-route-id="@Model.Filtro.CaixaId" class="row g-3 align-items-end">
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">Data inicial</label>
-                    <input type="date" asp-for="Filtro.DataInicio" class="form-control" />
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">Data final</label>
-                    <input type="date" asp-for="Filtro.DataFim" class="form-control" />
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label fw-semibold">Tipo</label>
-                    <select asp-for="Filtro.TipoContribuicao" asp-items="Html.GetEnumSelectList<TipoContribuicao>()" class="form-select">
-                        <option value="">Todos</option>
-                    </select>
-                </div>
-
-                <div class="col-md-1 d-grid gap-2">
-                    <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-funnel me-1"></i> Filtrar
-                    </button>
-                    <a asp-action="Movimento" asp-route-id="@Model.Filtro.CaixaId" class="btn btn-outline-secondary btn-sm">Limpar</a>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div class="card shadow-sm border-0 mb-4">
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <div class="border rounded-3 p-3 bg-light h-100">
-                        <div class="text-muted small mb-1">Saldo anterior</div>
-                        <div class="fs-5 fw-bold text-secondary">
-                            @Model.Caixa.SaldoAnterior.ToString("C", new CultureInfo("pt-BR"))
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-6">
-                    <div class="border rounded-3 p-3 bg-success-subtle h-100">
-                        <div class="text-success small mb-1">Saldo atual</div>
-                        <div class="fs-4 fw-bold text-success">
-                            @Model.Caixa.SaldoAtual.ToString("C", new CultureInfo("pt-BR"))
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            @if (Model.Caixa.Cancelado)
+        <div class="alert alert-secondary">
+            <strong>Fechamento cancelado</strong>
+            @if (Model.Caixa.DtCancelamento.HasValue)
             {
-                <div class="alert alert-secondary mt-3 mb-0">
-                    <div class="fw-semibold"><i class="bi bi-slash-circle me-1"></i>Fechamento cancelado</div>
-                    <small>
-                        @if (Model.Caixa.DtCancelamento.HasValue)
-                        {
-                            <span>Em @Model.Caixa.DtCancelamento.Value.ToString("dd/MM/yyyy HH:mm")</span>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(Model.Caixa.MotivoCancelamento))
-                        {
-                            <span> · @Model.Caixa.MotivoCancelamento</span>
-                        }
-                    </small>
-                </div>
+                <span> · @Model.Caixa.DtCancelamento.Value.ToString("dd/MM/yyyy HH:mm")</span>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.Caixa.MotivoCancelamento))
+            {
+                <div class="mt-1">@Model.Caixa.MotivoCancelamento</div>
             }
         </div>
+    }
+
+    <div class="metric-grid metric-grid--two mb-3">
+        <div class="metric-card"><span class="metric-card__title">Saldo anterior</span><strong class="metric-card__value">@Model.Caixa.SaldoAnterior.ToString("C")</strong></div>
+        <div class="metric-card"><span class="metric-card__title">Saldo atual</span><strong class="metric-card__value text-success">@Model.Caixa.SaldoAtual.ToString("C")</strong></div>
     </div>
-
-    <div class="card shadow-sm border-0">
-        <div class="card-body p-0">
-            <div class="list-group list-group-flush">
-                @if (!Model.Lista.Any())
-                {
-                    <div class="list-group-item py-4 text-center text-muted">
-                        <i class="bi bi-inbox fs-4 d-block mb-2"></i>
-                        Nenhum movimento encontrado.
-                    </div>
-                }
-
-                @foreach (var item in Model.Lista)
-                {
-                    <div class="list-group-item list-group-item-action py-3 px-3">
-                        <div class="d-flex align-items-center justify-content-between gap-3">
-                            <div class="flex-grow-1">
-                                <div class="fw-semibold text-dark mb-1">@item.Origem</div>
-                                <small class="text-muted d-block">@item.Descricao</small>
-                                <small class="text-muted">
-                                    <i class="bi bi-calendar3 me-1"></i>@item.Data.ToString("dd/MM/yyyy")
-                                </small>
-                            </div>
-
-                            <div class="text-end">
-                                <span class="fw-bold @(item.Tipo == "Entrada" ? "text-success" : "text-danger")">
-                                    @item.Valor.ToString("C", new CultureInfo("pt-BR"))
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                }
-            </div>
+    <section class="card-panel">
+        <div class="card-panel__header">
+            <h2>Lançamentos</h2>
+            <span class="card-panel__meta">@movimentos.Count @(movimentos.Count == 1 ? "registro" : "registros")</span>
         </div>
-    </div>
+        @foreach (var grupo in grupos)
+        {
+            var itens = movimentos.Where(item => item.Tipo == grupo.Tipo);
+            <section aria-label="@grupo.Titulo">
+                <h3 class="bg-light border-bottom px-3 py-2 mb-0 fs-6 fw-semibold">@grupo.Titulo</h3>
+                <partial name="_Movimentos" model="itens" />
+            </section>
+        }
+        @if (!Model.Caixa.Cancelado)
+        {
+            <div class="card-panel__footer">
+                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelarFechamentoModal">
+                    Cancelar fechamento
+                </button>
+            </div>
+        }
+    </section>
 </div>
 
 @if (!Model.Caixa.Cancelado)
 {
-    <button type="button"
-            class="btn btn-outline-danger rounded-circle fab-action fab-cancel-action"
-            data-bs-toggle="modal"
-            data-bs-target="#cancelarFechamentoModal"
-            aria-label="Cancelar fechamento"
-            title="Cancelar fechamento">
-        <i class="bi bi-arrow-counterclockwise"></i>
-    </button>
-
     <div class="modal fade" id="cancelarFechamentoModal" tabindex="-1" aria-labelledby="cancelarFechamentoModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow">
@@ -198,44 +118,3 @@
         </div>
     </div>
 }
-
-<a asp-controller="Caixa"
-   asp-action="ExportarPdf"
-   asp-route-id="@Model.Filtro.CaixaId"
-    class="btn btn-danger rounded-circle fab-action fab-report-action"
-   aria-label="Gerar relatório"
-   title="Gerar relatório">
-    <i class="bi bi-file-earmark-pdf"></i>
-</a>
-
-<style>
-    .fab-action {
-        position: fixed;
-        right: 20px;
-        bottom: 90px;
-        width: 56px;
-        height: 56px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.4rem;
-        box-shadow: 0 10px 25px rgba(220, 53, 69, 0.35);
-        z-index: 1030;
-    }
-
-    .fab-cancel-action {
-        bottom: 154px;
-        background: #fff;
-        color: #dc3545;
-    }
-
-    .fab-cancel-action:hover,
-    .fab-cancel-action:focus-visible {
-        color: #b02a37;
-        background: #fff;
-    }
-
-    .fab-report-action {
-        bottom: 90px;
-    }
-</style>

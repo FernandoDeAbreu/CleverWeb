@@ -1,122 +1,54 @@
-﻿@using CleverWeb.Features.Membro.ViewModels
+@using System.Globalization
+@using CleverWeb.Features.Membro.ViewModels
 @model IEnumerable<MembroViewModel>
-
 @{
-    ViewData["Title"] = "Membros";
+    ViewData["Title"] = "Nova contribuição";
+    var busca = ViewBag.NomePesquisa as string ?? string.Empty;
+    var comparador = CultureInfo.GetCultureInfo("pt-BR").CompareInfo;
+    const CompareOptions opcoes = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+    var temResultados = false;
 }
-
-<h2 class="mb-3 fw-bold text-primary">
-    <i class="bi bi-graph-up-arrow text-primary"></i> Lançar contribuição
-</h2>
-
-<form asp-action="MembroList" asp-controller="Contribuicao" method="get" class="mb-3">
-    <div class="input-group">
-        <span class="input-group-text"><i class="bi bi-search"></i></span>
-        <input type="search" name="nome" value="@ViewBag.NomePesquisa" class="form-control"
-               placeholder="Pesquisar membro por nome" aria-label="Pesquisar membro por nome" />
-        <button type="submit" class="btn btn-primary">Pesquisar</button>
-        @if (!string.IsNullOrWhiteSpace(ViewBag.NomePesquisa as string))
-        {
-            <a asp-action="MembroList" asp-controller="Contribuicao" class="btn btn-outline-secondary">Limpar</a>
-        }
-    </div>
-</form>
-
-<!-- Botão flutuante (ação primária) -->
-<a asp-action="Index"
-   asp-controller="Contribuicao"
-   class="fab-action bg-primary"
-   aria-label="Adicionar membro">
-    <i class="bi bi-text-center"></i>
-</a>
-
-<div class="list-group list-group-flush">
-    @foreach (var item in Model)
-    {
-        string[] partes = item.Nome.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        string iniciais = string.Join("", partes.Take(2).Select(p => p[0])).ToUpper();
-
-        <a asp-action="Create"
-           asp-route-id="@item.Id"
-           class="list-group-item list-group-item-action py-3">
-
-            <div class="d-flex align-items-center">
-                <!-- Avatar -->
-                <div class="avatar-circle bg-primary text-white">
-                    @iniciais
+<div class="page-shell">
+    <header class="section-header">
+        <h1 class="page-title">Nova contribuição</h1>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-icon"><i class="bi bi-clock-history" aria-hidden="true"></i> Histórico</a>
+    </header>
+    <section class="card-panel" data-membro-busca>
+        <div class="card-panel__header">
+            <h2>Selecione o membro</h2>
+        </div>
+        <div class="card-body border-bottom">
+            <form asp-action="MembroList" method="get" class="d-flex align-items-end gap-2">
+                <div class="flex-grow-1">
+                    <label for="busca-membro" class="form-label">Nome do membro</label>
+                    <input id="busca-membro" type="search" name="nome" value="@busca" class="form-control"
+                           autocomplete="off" aria-controls="membros-resultados" />
                 </div>
-
-                <!-- Nome -->
-                <div class="flex-grow-1 ms-3">
-                    <div class="fw-semibold text-dark">
-                        @item.Nome
-                    </div>
-                </div>
-
-                <!-- Ícone -->
-                <div class="ms-2 text-muted">
-                    <i class="bi bi-plus-lg"></i>
-                </div>
+                <a asp-action="MembroList" class="btn btn-outline-secondary" data-membro-limpar
+                   hidden="@(busca.Length == 0)">Limpar</a>
+            </form>
+        </div>
+        <p class="visually-hidden" role="status" data-membro-status></p>
+        <div class="list-group list-group-flush record-list" id="membros-resultados">
+            @foreach (var membro in Model)
+            {
+                var iniciais = string.Concat(membro.Nome.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0])));
+                var nome = membro.Nome.Trim();
+                var corresponde = busca.Length == 0 || comparador.IndexOf(nome, busca, opcoes) >= 0;
+                temResultados |= corresponde;
+                <a asp-action="Create" asp-route-id="@membro.Id" class="list-group-item list-group-item-action record-row"
+                   data-membro-nome="@nome" hidden="@(!corresponde)">
+                    <span class="record-name__icon" aria-hidden="true">@iniciais</span>
+                    <span class="record-row__info record-name__title">@membro.Nome</span>
+                    <i class="bi bi-chevron-right text-muted" aria-hidden="true"></i>
+                </a>
+            }
+            <div class="empty-state" data-membro-vazio hidden="@temResultados">
+                <i class="bi bi-search" aria-hidden="true"></i>Nenhum membro encontrado.
             </div>
-        </a>
-    }
+        </div>
+    </section>
 </div>
-
-
-<!-- CSS -->
-<style>
-    /* Floating Action Button */
-    .fab-action {
-        position: fixed;
-        bottom: 80px;
-        right: 16px;
-        width: 56px;
-        height: 56px;
-        border-radius: 50%;
-        color: #fff;
-        font-size: 24px;
-        box-shadow: 0 6px 12px rgba(0,0,0,.25);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 1000;
-        transition: transform .2s ease, box-shadow .2s ease;
-    }
-
-        .fab-action:active {
-            transform: scale(.95);
-        }
-
-    /* Avatar */
-    .avatar-circle {
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        font-size: 1.1rem;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    /* Lista */
-    .list-group-item {
-        border: 0;
-        border-bottom: 1px solid #eee;
-    }
-
-    /* Desktop refinamento */
-    media (min-width: 768px) {
-        .fab-action
-
-    {
-        bottom: 40px;
-        right: 40px;
-    }
-
-    .list-group-item {
-        border-radius: 8px;
-        margin-bottom: 8px;
-        border: 1px solid #eee;
-    }
-</style>
+@section Scripts {
+    <script src="~/js/busca-membros.js" asp-append-version="true"></script>
+}

@@ -1,37 +1,19 @@
-﻿@using System.Globalization
+@using System.Globalization
 @using static CleverWeb.Data.Shared.Enums
 @model CleverWeb.Features.Contribuicao.ViewModels.ContribuicaoViewModel
 
 @{
-    ViewData["Title"] = @ViewBag.Membro;
+    ViewData["Title"] = "Detalhes da contribuição";
+    var estornada = Model.MotivoExclusao != null;
 }
 <div class="page-shell">
     <header class="section-header">
         <div>
-            <div class="section-header__eyebrow">
-                <i class="bi bi-graph-up-arrow"></i>
-                <span>Financeiro</span>
-            </div>
             <h1 class="page-title">Detalhes da contribuição</h1>
-            <p class="section-header__description">Confira o lançamento e as ações disponíveis.</p>
         </div>
     </header>
 
-    @if (TempData["Success"] is string sucesso)
-    {
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="bi bi-check-circle me-1"></i> @sucesso
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
-        </div>
-    }
 
-    @if (TempData["Error"] is string erro)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="bi bi-exclamation-triangle me-1"></i> @erro
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
-        </div>
-    }
 
     <section class="card-panel">
         <div class="card-panel__header">
@@ -45,7 +27,7 @@
         </div>
 
         <div class="card-body detail-list">
-            <dl class="row mb-0">
+            <dl class="mb-0">
                 <div class="detail-list__item">
                     <dt>Valor</dt>
                     <dd class="text-success fw-bold">@Model.Valor.ToString("C", CultureInfo.GetCultureInfo("pt-BR"))</dd>
@@ -67,38 +49,46 @@
         <div class="card-panel__footer d-flex flex-wrap justify-content-between gap-2">
             <a asp-action="Index" class="btn btn-outline-secondary">Voltar</a>
             <div class="d-flex flex-wrap gap-2">
-                <a asp-action="ImprimirComprovante"
-                   asp-route-id="@Model.Id"
-                   target="_blank"
-                   rel="noopener"
-                   class="btn btn-outline-danger"
-                   title="Abrir comprovante para reimpressão">
-                    <i class="bi bi-printer me-1"></i> Reimprimir
-                </a>
-                <button type="button"
-                        class="btn btn-outline-primary"
-                        onclick="compartilharComprovante(@Model.Id)"
-                        title="Compartilhar comprovante">
-                    <i class="bi bi-share me-1"></i> Compartilhar
-                </button>
-                @if (Model.CaixaID > 0)
+                @if (estornada)
                 {
-                    <button type="button" class="btn btn-outline-secondary" disabled title="Não é possível estornar lançamentos de caixas fechados">
-                        <i class="bi bi-lock-fill me-1"></i> Estorno bloqueado
-                    </button>
+                    <span class="text-muted">Contribuição estornada</span>
                 }
                 else
                 {
-                    <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#estornarContribuicaoModal">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i> Estornar
+                    <a asp-action="ImprimirComprovante"
+                       asp-route-id="@Model.Id"
+                       target="_blank"
+                       rel="noopener"
+                       class="btn btn-outline-secondary"
+                       title="Abrir comprovante para reimpressão">
+                        <i class="bi bi-printer me-1"></i> Reimprimir
+                    </a>
+                    <button type="button"
+                            class="btn btn-outline-primary"
+                            data-compartilhar-recibo="@Url.Action("ImprimirComprovante", new { id = Model.Id })"
+                            data-arquivo-recibo="Recibo-@(Model.Id).pdf"
+                            title="Compartilhar comprovante">
+                        <i class="bi bi-share me-1"></i> Compartilhar
                     </button>
+                    @if (Model.CaixaID > 0)
+                    {
+                        <button type="button" class="btn btn-outline-secondary" disabled title="Não é possível estornar lançamentos de caixas fechados">
+                            <i class="bi bi-lock-fill me-1"></i> Estorno bloqueado
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#estornarContribuicaoModal">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i> Estornar
+                        </button>
+                    }
                 }
             </div>
         </div>
     </section>
 </div>
 
-@if (Model.CaixaID == 0)
+@if (!estornada && Model.CaixaID == 0)
 {
 <div class="modal fade" id="estornarContribuicaoModal" tabindex="-1" aria-labelledby="estornarContribuicaoModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -139,37 +129,5 @@
 }
 
 @section Scripts {
-    <script>
-        async function compartilharComprovante(id) {
-            if (!navigator.share || !navigator.canShare) {
-                alert('Compartilhamento não suportado neste navegador.');
-                return;
-            }
-
-            try {
-                const response = await fetch('@Url.Action("ImprimirComprovante", "Contribuicao")?id=' + encodeURIComponent(id));
-                if (!response.ok) {
-                    throw new Error('Não foi possível gerar o comprovante.');
-                }
-
-                const blob = await response.blob();
-                const file = new File([blob], `Recibo-${id}.pdf`, { type: 'application/pdf' });
-
-                if (!navigator.canShare({ files: [file] })) {
-                    alert('Este dispositivo não suporta compartilhamento de arquivos.');
-                    return;
-                }
-
-                await navigator.share({
-                    title: 'Comprovante de contribuição',
-                    text: 'Segue o comprovante de contribuição.',
-                    files: [file]
-                });
-            } catch (error) {
-                if (error.name !== 'AbortError') {
-                    alert('Não foi possível compartilhar o comprovante.');
-                }
-            }
-        }
-    </script>
+    <script src="~/js/compartilhar-recibo.js" asp-append-version="true"></script>
 }

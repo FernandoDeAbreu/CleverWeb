@@ -1,53 +1,47 @@
-﻿@model MembroViewModel
-
+@model MembroViewModel
 @{
     ViewData["Title"] = "Novo membro";
 }
-
-<h2>Novo membro</h2>
-
-<form asp-action="Create" asp-controller="Membro" method="post">
-    @Html.AntiForgeryToken()
-
-    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-
-    @if (User.HasClaim("is_global_admin", "true"))
-    {
-        <div class="mb-3">
-            <label asp-for="TenantId" class="form-label"></label>
-            <select asp-for="TenantId" asp-items="Model.TenantOptions" class="form-select">
-                <option value="">Selecione a igreja</option>
-            </select>
-            <span asp-validation-for="TenantId" class="text-danger"></span>
-        </div>
-    }
-
-    <div class="mb-3">
-        <label asp-for="Nome" class="form-label"></label>
-        <input asp-for="Nome" class="form-control" placeholder="Digite o nome completo" maxlength="25" />
-        <span asp-validation-for="Nome" class="text-danger"></span>
-    </div>
-
-
-    <div class="mb-3">
-        <label asp-for="DataNascimento" class="form-label"></label>
-        <input asp-for="DataNascimento" class="form-control" type="date" />
-        <span asp-validation-for="DataNascimento" class="text-danger"></span>
-    </div>
-
-    <div class="mb-3">
-        <label asp-for="Telefone" class="form-label"></label>
-        <input asp-for="Telefone" class="form-control" placeholder="(99) 99999-9999" maxlength="16" />
-        <span asp-validation-for="Telefone" class="text-danger"></span>
-    </div>
-
-    <div class="container-fluid d-flex justify-content-between align-items-center align-baseline">
-        <a asp-action="Index" asp-controller="Membro" class="btn btn-secondary me-2">Voltar</a>
-        <button type="submit" class="btn btn-primary">Salvar</button>
-    </div>
-   
-</form>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}
+<div class="page-shell">
+    <section class="form-card">
+        <header class="form-card__header">
+            <span class="record-name__icon" aria-hidden="true"><i class="bi bi-person-plus"></i></span>
+            <h1 class="page-title">Novo membro</h1>
+        </header>
+        <form asp-action="Create" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="form-grid">
+                @if (User.HasClaim("is_global_admin", "true"))
+                {
+                    <div class="form-grid__wide">
+                        <label asp-for="TenantId" class="form-label"></label>
+                        <select asp-for="TenantId" asp-items="Model.TenantOptions" class="form-select">
+                            <option value="">Selecione a igreja</option>
+                        </select>
+                        <span asp-validation-for="TenantId" class="text-danger small"></span>
+                    </div>
+                }
+                <div class="form-grid__wide">
+                    <label asp-for="Nome" class="form-label"></label>
+                    <input asp-for="Nome" class="form-control" maxlength="25" />
+                    <span asp-validation-for="Nome" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label asp-for="DataNascimento" class="form-label"></label>
+                    <input asp-for="DataNascimento" class="form-control" type="date" />
+                    <span asp-validation-for="DataNascimento" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label asp-for="Telefone" class="form-label"></label>
+                    <input asp-for="Telefone" class="form-control" type="tel" placeholder="(99) 99999-9999" maxlength="16" />
+                    <span asp-validation-for="Telefone" class="text-danger small"></span>
+                </div>
+            </div>
+            <div class="form-actions">
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Salvar membro</button>
+            </div>
+        </form>
+    </section>
+</div>

@@ -1,6 +1,8 @@
 ﻿using CleverWeb.Data.Shared;
 using CleverWeb.Features.Caixa.Services;
+using CleverWeb.Features.Caixa.ViewModels;
 using CleverWeb.Features.Contribuicao.ViewModels;
+using CleverWeb.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -17,44 +19,53 @@ namespace CleverWeb.Features.Caixa
             _caixaService = caixaService;
         }
 
-        public async Task<IActionResult> Index(DateTime? dataInicio, DateTime? dataFim, Enums.TipoContribuicao? tipoContribuicao)
+        [HttpGet]
+        public async Task<IActionResult> Index(DateTime? dataInicio, DateTime? dataFim, Enums.TipoContribuicao? tipoContribuicao,
+            [FromQuery] ConsultaPeriodo consulta)
         {
-            var vm = await _caixaService.HistoricoCaixa(dataInicio, dataFim, tipoContribuicao);
-            return View(vm);
-        }
-        public async Task<IActionResult> Fechamento(FiltroMovimentoCaixaViewModel filtro)
-        {
-            if (!filtro.TipoContribuicao.HasValue)
-            {
-                filtro = new FiltroMovimentoCaixaViewModel
-                {
-                    TipoContribuicao = Enum
-               .GetValues(typeof(Enums.TipoContribuicao))
-               .Cast<Enums.TipoContribuicao>()
-               .First()
-                };
-            }
+            if (!ModelState.IsValid)
+                return BadRequest("Informe um período e um tipo de caixa válidos.");
 
-            var vm =  _caixaService.ObterRelatorio(filtro);
-            return View(vm);
+            var (periodo, erro) = consulta.Resolver(dataInicio, dataFim);
+            if (periodo == null)
+                return BadRequest(erro);
+
+            var caixas = await _caixaService.HistoricoCaixa(periodo.InicioInclusivo, periodo.DataFinal, tipoContribuicao);
+            return View(new HistoricoCaixaViewModel(caixas, periodo, tipoContribuicao));
         }
 
-        public async Task<IActionResult> Movimento(int Id)
+        [HttpGet]
+        public IActionResult Fechamento(FiltroMovimentoCaixaViewModel filtro, [FromQuery] ConsultaPeriodo consulta)
         {
-            var filtro = new FiltroMovimentoCaixaViewModel
-            {
-                CaixaId = Id,
-                DataFim = null,
-                DataInicio = null,
-            }            ;
+            if (!ModelState.IsValid)
+                return BadRequest("Informe um período e um tipo de caixa válidos.");
 
-            var vm =  _caixaService.ObterRelatorio(filtro);
+            var (periodo, erro) = consulta.Resolver(filtro.DataInicio, filtro.DataFim);
+            if (periodo == null)
+                return BadRequest(erro);
+
+            filtro.CaixaId = 0;
+            filtro.TipoContribuicao ??= Enum.GetValues<Enums.TipoContribuicao>()[0];
+            filtro.DataInicio = periodo.InicioInclusivo;
+            filtro.DataFim = periodo.DataFinal;
+            var vm = _caixaService.ObterRelatorio(filtro);
+            vm.Periodo = periodo;
             return View(vm);
         }
 
-        public IActionResult ExportarPdf(int Id)
+        [HttpGet]
+        public IActionResult Movimento(int id)
         {
-            var vm = _caixaService.ObterDados(Id);
+            var vm = _caixaService.ObterDados(id);
+            return vm == null ? NotFound() : View(vm);
+        }
+
+        public IActionResult ExportarPdf(int id)
+        {
+            var vm = _caixaService.ObterDados(id);
+            if (vm == null)
+                return NotFound();
+
             var pdf = _caixaService.ExportarPdf(vm);
             return File(pdf, "application/pdf", "Contribuicoes.pdf");
         }
@@ -84,9 +95,26 @@ namespace CleverWeb.Features.Caixa
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> FecharCaixa(FiltroMovimentoCaixaViewModel filtro)
         {
-            var vm = _caixaService.ObterRelatorio(filtro);
-            await _caixaService.FecharCaixa(vm);
-            return RedirectToAction(nameof(Index));
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId) || usuarioId <= 0)
+                return Forbid();
+
+            if (!ModelState.IsValid)
+                return BadRequest();
+
+            try
+            {
+                await _caixaService.FecharCaixa(filtro, usuarioId);
+                return RedirectToAction(nameof(Index));
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["MensagemErro"] = ex.Message;
+                var rota = filtro.DataInicio > filtro.DataFim ? new Dictionary<string, string>()
+                    : FiltroPeriodo.DeDatas(filtro.DataInicio, filtro.DataFim).ParaRota();
+                if (filtro.TipoContribuicao is { } tipo && Enum.IsDefined(tipo))
+                    rota["Filtro.TipoContribuicao"] = tipo.ToString();
+                return RedirectToAction(nameof(Fechamento), rota);
+            }
         }
     }
 }

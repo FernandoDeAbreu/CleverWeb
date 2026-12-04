@@ -38,6 +38,16 @@ namespace CleverWeb.Data.Reports
 
         private void ComposeHeader(IContainer container)
         {
+            var filtro = _ralatorio.Filtro;
+            var titulo = filtro.TipoContribuicao is { } tipo ? $"Movimento do caixa de {tipo}" : "Movimento do caixa";
+            var periodo = (filtro.DataInicio, filtro.DataFim) switch
+            {
+                ({ } inicio, { } fim) => $"De {inicio:dd/MM/yyyy} a {fim:dd/MM/yyyy}",
+                ({ } inicio, null) => $"Desde {inicio:dd/MM/yyyy}",
+                (null, { } fim) => $"Até {fim:dd/MM/yyyy}",
+                _ => "Todo o período"
+            };
+
             container.Column(col =>
                 {
                     col.Item()
@@ -57,7 +67,7 @@ namespace CleverWeb.Data.Reports
                      .BorderTop(0.5f)
                      .BorderRight(0.5f)
                      .BorderLeft(0.5f)
-                     .Text($" Movimento do caixa de {_ralatorio.Filtro.TipoContribuicao} no período {_ralatorio.Filtro.DataInicio:dd/MM/yyyy} à {_ralatorio.Filtro.DataFim:dd/MM/yyyy} ").FontSize(12).Bold().ParagraphSpacing(10);
+                     .Text($" {titulo} · {periodo} ").FontSize(12).Bold().ParagraphSpacing(10);
                     col.Item()
                      .BorderRight(0.5f)
                      .BorderLeft(0.5f).Text($" Congregação: {_tenantName} | {_tenantAddress} ").FontSize(12);

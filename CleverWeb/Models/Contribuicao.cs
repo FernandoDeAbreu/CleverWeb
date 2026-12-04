@@ -10,6 +10,7 @@ namespace CleverWeb.Models
         public int MembroId { get; set; }
         public Membro? Membro { get; set; }
         public decimal Valor { get; set; }
+        public Guid? SolicitacaoId { get; set; }
         public FormaPagto FormaPagto { get; set; }
         public TipoContribuicao TipoContribuicao { get; set; }
         public DateTime DataPagamento { get; set; }

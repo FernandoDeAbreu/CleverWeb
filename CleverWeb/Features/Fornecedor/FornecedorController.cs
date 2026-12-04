@@ -110,7 +110,8 @@ namespace CleverWeb.Features.Fornecedor
             if (fornecedor == null)
                 return NotFound();
 
-            if (await _db.Despesa.AnyAsync(despesa => despesa.FornecedorId == id && despesa.TenantId == tenantId))
+            if (await _db.Despesa.AnyAsync(despesa => despesa.FornecedorId == id && despesa.TenantId == tenantId)
+                || await _db.RecorrenciaDespesa.AnyAsync(recorrencia => recorrencia.FornecedorId == id && recorrencia.TenantId == tenantId))
             {
                 TempData["Error"] = "Não foi possível excluir o fornecedor porque existem despesas vinculadas a ele.";
                 return RedirectToAction(nameof(Index));

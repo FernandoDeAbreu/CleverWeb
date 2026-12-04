@@ -1,4 +1,5 @@
-﻿using static CleverWeb.Data.Shared.Enums;
+﻿using CleverWeb.Features.Shared;
+using static CleverWeb.Data.Shared.Enums;
 
 namespace CleverWeb.Features.Contribuicao.ViewModels
 {
@@ -13,6 +14,7 @@ namespace CleverWeb.Features.Contribuicao.ViewModels
     public class RelatorioContribuicaoViewModel
     {
         public FiltroContribuicaoViewModel Filtro { get; set; } = new();
+        public FiltroPeriodo Periodo { get; set; } = FiltroPeriodo.SemFiltro;
         public IEnumerable<ContribuicaoViewModel> Lista { get; set; } = Enumerable.Empty<ContribuicaoViewModel>();
         public decimal Total => Lista.Sum(x => x.Valor);
     }

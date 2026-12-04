@@ -1,4 +1,4 @@
-﻿@using CleverWeb.Features.Membro.ViewModels
+@using CleverWeb.Features.Membro.ViewModels
 @model IEnumerable<MembroViewModel>
 
 @{
@@ -8,15 +8,11 @@
 <div class="page-shell">
     <div class="section-header">
         <div>
-            <div class="section-header__eyebrow"><i class="bi bi-people-fill"></i> Cadastro geral</div>
-            <h1 class="page-title">Membros</h1>
-            <p class="section-header__description">Gerencie os membros da igreja e suas informações cadastradas.</p>
-        </div>
-    </div>
 
-    <a asp-action="Create" asp-controller="Membro" class="fab-action" aria-label="Adicionar membro">
-        <i class="bi bi-person-plus-fill"></i>
-    </a>
+            <h1 class="page-title">Membros</h1>
+        </div>
+        <a asp-action="Create" class="btn btn-primary btn-icon"><i class="bi bi-plus-lg" aria-hidden="true"></i> Novo membro</a>
+    </div>
 
     <div class="card-panel">
         <div class="card-panel__header">
@@ -37,11 +33,11 @@
                         string[] partes = item.Nome.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                         string iniciais = string.Join("", partes.Take(2).Select(p => p[0])).ToUpper();
 
-                        <tr class="clickable-row" data-href="@Url.Action("Edit", "Membro", new { id = item.Id })">
+                        <tr>
                             <td>
                                 <div class="record-name">
                                     <span class="record-name__icon bg-primary-subtle text-primary">@iniciais</span>
-                                    <span class="record-name__title">@item.Nome</span>
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="record-name__title">@item.Nome</a>
                                 </div>
                             </td>
                         </tr>
@@ -58,13 +54,3 @@
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        document.querySelectorAll('.clickable-row[data-href]').forEach(function (row) {
-            row.addEventListener('click', function () {
-                window.location.href = row.dataset.href;
-            });
-        });
-    </script>
-}

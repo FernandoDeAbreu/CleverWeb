@@ -1,86 +1,59 @@
-﻿@using System.Globalization
 @model CleverWeb.Features.Contribuicao.ViewModels.ContribuicaoViewModel
-
 @{
-    ViewData["Title"] = @ViewBag.Membro;
+    ViewData["Title"] = "Registrar contribuição";
 }
+<div class="page-shell">
+    <section class="form-card">
+        <header class="form-card__header align-items-center">
+            <span class="record-name__icon" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
+            <div>
+                <span class="d-block small text-muted fw-semibold mb-1">Registrar contribuição</span>
+                <h1 class="page-title">@ViewBag.Membro</h1>
+            </div>
+        </header>
+        <form asp-action="Create" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <input type="hidden" name="MembroId" value="@ViewBag.MembroId" />
+            <input type="hidden" asp-for="SolicitacaoId" />
 
+            <div class="form-grid">
+                <div>
+                    <label asp-for="TipoContribuicao" class="form-label"></label>
+                    <select asp-for="TipoContribuicao" class="form-select">
+                        <option value="1">Dízimo</option><option value="2">Oferta</option><option value="3">Missão</option>
+                    </select>
+                    <span asp-validation-for="TipoContribuicao" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label asp-for="FormaPagto" class="form-label"></label>
+                    <select asp-for="FormaPagto" class="form-select">
+                        <option value="1">Pix</option><option value="2">Dinheiro</option>
+                    </select>
+                </div>
+                <div>
+                    <label asp-for="Valor" class="form-label"></label>
+                    <div class="input-group">
+                        <span class="input-group-text">R$</span>
+                        <input asp-for="Valor" class="form-control" type="text" inputmode="decimal"
+                               placeholder="0,00" autocomplete="off" data-currency-input data-val="false" />
+                    </div>
+                    <span asp-validation-for="Valor" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label asp-for="DataPagamento" class="form-label"></label>
+                    <input asp-for="DataPagamento" class="form-control" type="date" />
+                    <span asp-validation-for="DataPagamento" class="text-danger small"></span>
+                </div>
+            </div>
 
-<h2 class="mb-3">
-    @ViewBag.Membro
-</h2>
-
-<form asp-action="Create" asp-controller="Contribuicao" method="post">
-    @Html.AntiForgeryToken()
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-    <input type="hidden" name="MembroId" value="@ViewBag.MembroId" />
-
-    <div class="form-group mb-3">
-        <label asp-for="TipoContribuicao" class="form-label"></label>
-        <select asp-for="TipoContribuicao" class="form-select form-select-lg mb-3" >
-            <option value="1" selected>Dízimo</option>
-            <option value="2">Oferta</option>
-            <option value="3">Missão</option>
-        </select>
-        <span asp-validation-for="TipoContribuicao" class="text-danger"></span>
-    </div>
-
-    <div class="form-group mb-3">
-        <label asp-for="FormaPagto" class="form-label"></label>
-        <select asp-for="FormaPagto" class="form-select form-select-lg mb-3">
-            <option value="1" selected>Pix</option>
-            <option value="2">Dinheiro</option>
-        </select>
-    </div>
-
-    <div class="form-group mb-3">
-        <label asp-for="Valor" class="form-label"></label>
-        <div class="input-group">
-            <span class="input-group-text">R$</span>
-            <input asp-for="Valor" class="form-control" type="text" inputmode="decimal"
-                     placeholder="0,00" autocomplete="off" data-currency-input data-val="false" />
-        </div>
-        <span asp-validation-for="Valor" class="text-danger"></span>
-    </div>
-
-    <div class="form-group mb-3">
-        <label asp-for="DataPagamento" class="form-label"></label>
-        <input asp-for="DataPagamento" class="form-control" type="date" />
-        <span asp-validation-for="DataPagamento" class="text-danger"></span>
-    </div>
-
-    <div class="container-fluid d-flex justify-content-between align-items-center align-baseline">
-        <a asp-action="MembroList" asp-controller="Contribuicao" class="btn btn-secondary me-2">Voltar</a>
-        <button type="submit" class="btn btn-primary">Salvar</button>
-    </div>
-
-</form>
-
+            <div class="form-actions">
+                <a asp-action="MembroList" class="btn btn-outline-secondary">Voltar</a>
+                <button type="submit" class="btn btn-primary">Salvar contribuição</button>
+            </div>
+        </form>
+    </section>
+</div>
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-
-    <script>
-        const valorInput = document.querySelector('[data-currency-input]');
-
-        function formatarValor(valor) {
-            const digitos = valor.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-            if (!digitos) {
-                return '';
-            }
-
-            return (Number(digitos) / 100).toLocaleString('pt-BR', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
-        }
-
-        valorInput.addEventListener('input', function () {
-            this.value = formatarValor(this.value);
-        });
-
-        valorInput.form.addEventListener('submit', function () {
-            valorInput.value = valorInput.value.replace(/\./g, '');
-        });
-    </script>
+    <script src="~/js/valor-monetario.js" asp-append-version="true"></script>
 }

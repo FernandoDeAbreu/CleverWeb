@@ -5,6 +5,8 @@ VisualStudioVersion = 17.12.35527.113
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CleverWeb", "CleverWeb\CleverWeb.csproj", "{EC5E8C7E-94F5-4F79-ADBA-1B48E0B80953}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CleverWeb.Tests", "CleverWeb\CleverWeb.Tests\CleverWeb.Tests.csproj", "{5AA44E10-B3EE-4701-B18A-A874D2FB4E31}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{EC5E8C7E-94F5-4F79-ADBA-1B48E0B80953}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{EC5E8C7E-94F5-4F79-ADBA-1B48E0B80953}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{EC5E8C7E-94F5-4F79-ADBA-1B48E0B80953}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5AA44E10-B3EE-4701-B18A-A874D2FB4E31}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5AA44E10-B3EE-4701-B18A-A874D2FB4E31}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5AA44E10-B3EE-4701-B18A-A874D2FB4E31}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5AA44E10-B3EE-4701-B18A-A874D2FB4E31}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

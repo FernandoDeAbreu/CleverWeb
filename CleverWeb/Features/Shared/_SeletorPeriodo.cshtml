@@ -1,0 +1,103 @@
+@using System.Globalization
+@using CleverWeb.Features.Shared
+@model SeletorPeriodoViewModel
+@{
+    var filtro = Model.Periodo;
+    var hoje = DateOnly.FromDateTime(DateTime.Today);
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var anterior = filtro.Deslocar(-1);
+    var seguinte = filtro.Deslocar(1);
+    var intervaloAtual = filtro.Intervalo is IntervaloPeriodo.Todos or IntervaloPeriodo.Personalizado ? IntervaloPeriodo.Mensal : filtro.Intervalo;
+    var atual = FiltroPeriodo.Criar(intervaloAtual, hoje);
+    var referencia = hoje < filtro.Inicio || hoje > filtro.Fim ? filtro.Inicio ?? filtro.Fim ?? hoje : hoje;
+    var texto = filtro switch
+    {
+        { Intervalo: IntervaloPeriodo.Mensal, Inicio: { } inicioMes } => cultura.TextInfo.ToTitleCase(inicioMes.ToString("MMMM yyyy", cultura)),
+        { Intervalo: IntervaloPeriodo.Diario, Inicio: { } dia } => dia.ToString("dd/MM/yyyy", cultura),
+        { Inicio: { } primeiraData, Fim: { } ultimaData } => primeiraData.ToString(primeiraData.Year == ultimaData.Year ? "dd/MM" : "dd/MM/yyyy", cultura)
+            + " a " + ultimaData.ToString("dd/MM/yyyy", cultura),
+        { Inicio: { } desde } => $"Desde {desde.ToString("dd/MM/yyyy", cultura)}",
+        { Fim: { } ate } => $"Até {ate.ToString("dd/MM/yyyy", cultura)}",
+        _ => "Todo o período"
+    };
+    string? DataDoCampo(DateOnly? data) => data.HasValue ? FiltroPeriodo.DataNaUrl(data.Value) : null;
+}
+
+<nav class="period-nav" aria-label="@Model.Rotulo">
+    @if (anterior != null)
+    {
+        <a asp-action="@Model.Acao" asp-all-route-data="@Model.Rota(anterior)"
+           class="period-nav__arrow" aria-label="Período anterior">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        </a>
+    }
+    <button type="button" class="period-nav__label" data-period-picker-open aria-haspopup="dialog"
+            aria-controls="period-picker-dialog" aria-label="@($"Alterar {Model.Rotulo.ToLower(cultura)}: {texto}")">
+        @texto<span class="period-nav__caret" aria-hidden="true"></span>
+    </button>
+    @if (seguinte != null)
+    {
+        <a asp-action="@Model.Acao" asp-all-route-data="@Model.Rota(seguinte)"
+           class="period-nav__arrow" aria-label="Próximo período">
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+    }
+    @if (filtro != atual)
+    {
+        <a asp-action="@Model.Acao" asp-all-route-data="@Model.Rota(atual)"
+           class="period-nav__today" title="Voltar ao período atual">Hoje</a>
+    }
+</nav>
+
+<dialog id="period-picker-dialog" class="period-picker" aria-labelledby="period-picker-title">
+    <div class="period-picker__heading">
+        <h2 id="period-picker-title">@Model.Rotulo</h2>
+        <button type="button" class="btn-close" data-period-picker-close aria-label="Fechar"></button>
+    </div>
+    <form asp-action="@Model.Acao" method="get" data-period-picker-form
+          data-period-picker-open-bounds="@(Model.PermitirPeriodoAberto ? "true" : "false")">
+        @if (Model.Filtros is not null)
+        {
+            foreach (var (nome, valor) in Model.Filtros)
+            {
+                <input type="hidden" name="@nome" value="@valor" />
+            }
+        }
+        <div class="mb-3">
+            <label for="periodo" class="form-label">Intervalo</label>
+            <select id="periodo" name="periodo" class="form-select" autofocus>
+                <option value="Mensal" selected="@(filtro.Intervalo == IntervaloPeriodo.Mensal)">Mensal</option>
+                <option value="Diario" selected="@(filtro.Intervalo == IntervaloPeriodo.Diario)">Diário</option>
+                <option value="Semanal" selected="@(filtro.Intervalo == IntervaloPeriodo.Semanal)">Semanal</option>
+                <option value="Personalizado" selected="@(filtro.Intervalo == IntervaloPeriodo.Personalizado)">Personalizado</option>
+                @if (Model.PermitirPeriodoAberto)
+                {
+                    <option value="Todos" selected="@(filtro.Intervalo == IntervaloPeriodo.Todos)">Todo o período</option>
+                }
+            </select>
+        </div>
+        <div data-period-picker-fields="Mensal">
+            <label for="mes" class="form-label">Mês</label>
+            <input id="mes" name="mes" type="month" class="form-control" value="@referencia.ToString("yyyy-MM", CultureInfo.InvariantCulture)"
+                   placeholder="AAAA-MM" pattern="[0-9]{4}-(0[1-9]|1[0-2])" max="9999-12" />
+        </div>
+        <div data-period-picker-fields="Diario Semanal">
+            <label for="data" class="form-label">Data de referência</label>
+            <input id="data" name="data" type="date" class="form-control" value="@FiltroPeriodo.DataNaUrl(referencia)" max="9999-12-31" />
+        </div>
+        <div class="form-grid" data-period-picker-fields="Personalizado">
+            <div>
+                <label for="inicio" class="form-label">Data inicial</label>
+                <input id="inicio" name="inicio" type="date" class="form-control" value="@DataDoCampo(filtro.Inicio)" max="9999-12-31" />
+            </div>
+            <div>
+                <label for="fim" class="form-label">Data final</label>
+                <input id="fim" name="fim" type="date" class="form-control" value="@DataDoCampo(filtro.Fim)" max="9999-12-31" />
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="btn btn-outline-secondary" data-period-picker-close>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Aplicar período</button>
+        </div>
+    </form>
+</dialog>

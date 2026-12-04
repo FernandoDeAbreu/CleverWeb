@@ -117,9 +117,10 @@ namespace CleverWeb.Features.Membro
                 .ToList();
         }
 
+        [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            var membro = await _db.Membro.FindAsync(id);
+            var membro = await _db.Membro.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
 
             if (membro == null)
                 return NotFound();
@@ -137,7 +138,7 @@ namespace CleverWeb.Features.Membro
             if (!ModelState.IsValid)
                 return View(model);
 
-            var entidade = await _db.Membro.FindAsync(id);
+            var entidade = await _db.Membro.FirstOrDefaultAsync(m => m.Id == id);
 
             if (entidade == null)
                 return NotFound();
@@ -151,6 +152,7 @@ namespace CleverWeb.Features.Membro
             return RedirectToAction(nameof(Index));
         }
 
+        [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
             var membro = await _db.Membro
@@ -167,7 +169,7 @@ namespace CleverWeb.Features.Membro
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var membro = await _db.Membro.FindAsync(id);
+            var membro = await _db.Membro.FirstOrDefaultAsync(m => m.Id == id);
 
             if (membro == null)
                 return NotFound();

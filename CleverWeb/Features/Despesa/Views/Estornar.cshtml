@@ -8,10 +8,6 @@
 <div class="page-shell">
     <header class="section-header">
         <div>
-            <div class="section-header__eyebrow">
-                <i class="bi bi-arrow-counterclockwise"></i>
-                <span>Financeiro</span>
-            </div>
             <h1 class="page-title">Estornar despesa</h1>
             <p class="section-header__description">Registre o motivo para desfazer este lançamento.</p>
         </div>
@@ -28,16 +24,15 @@
             </div>
         </div>
 
-        <form asp-action="Estornar" method="post" class="form-card">
-            @Html.AntiForgeryToken()
+        <form asp-action="Estornar" asp-route-id="@Model.Id" method="post" class="form-card">
             <input type="hidden" asp-for="Id" />
 
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-            <div class="alert alert-warning">
-                <i class="bi bi-exclamation-triangle me-1"></i>
-                O valor será devolvido ao saldo atual do caixa, quando este lançamento estiver vinculado a um fechamento ativo.
-            </div>
+            @if (Model.Paga)
+            {
+                <div class="alert alert-warning">O estorno devolverá o valor ao saldo do caixa.</div>
+            }
 
             <div class="mb-3">
                 <label asp-for="MotivoExclusao" class="form-label fw-semibold"></label>
@@ -61,7 +56,3 @@
         </form>
     </section>
 </div>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}

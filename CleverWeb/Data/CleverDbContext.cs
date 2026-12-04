@@ -1,7 +1,6 @@
 ﻿using CleverWeb.Infrastructure.Tenant;
 using CleverWeb.Models;
 using Microsoft.EntityFrameworkCore;
-using System.Linq.Expressions;
 
 namespace CleverWeb.Data
 {
@@ -19,28 +18,25 @@ namespace CleverWeb.Data
         public DbSet<Membro> Membro { get; set; } = null!;
         public DbSet<Contribuicao> Contribuicao { get; set; } = null!;
         public DbSet<Despesa> Despesa { get; set; } = null!;
+        public DbSet<RecorrenciaDespesa> RecorrenciaDespesa { get; set; } = null!;
         public DbSet<Fornecedor> Fornecedor { get; set; } = null!;
         public DbSet<Caixa> Caixa { get; set; } = null!;
 
-        public IQueryable<TEntity> QueryByTenant<TEntity>(IQueryable<TEntity> query) where TEntity : class
-        {
-            var tenantId = _tenantAccessor.CurrentTenantId;
-            if (!tenantId.HasValue)
-                return query;
+        public IQueryable<Despesa> DespesasPagas => Despesa.Where(d => d.DataPagamento != null && d.MotivoExclusao == null);
 
-            return query.Where(entity => EF.Property<int>(entity, "TenantId") == tenantId.Value);
-        }
+        private int? CurrentTenantId => _tenantAccessor.CurrentTenantId;
+        private const string TenantIdProperty = nameof(Models.Membro.TenantId);
 
-        public override int SaveChanges()
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
             ApplyTenantToEntities();
-            return base.SaveChanges();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
-        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
             ApplyTenantToEntities();
-            return base.SaveChangesAsync(cancellationToken);
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -83,6 +79,7 @@ namespace CleverWeb.Data
 
             modelBuilder.Entity<Contribuicao>(b =>
             {
+                b.HasIndex(c => new { c.TenantId, c.SolicitacaoId }).IsUnique();
                 b.HasOne(c => c.Membro)
                  .WithMany(m => m.Contribuicoes)
                  .HasForeignKey(c => c.MembroId)
@@ -95,6 +92,9 @@ namespace CleverWeb.Data
 
             modelBuilder.Entity<Despesa>(b =>
             {
+                b.HasIndex(c => new { c.TenantId, c.SolicitacaoId }).IsUnique();
+                b.HasOne(c => c.Recorrencia).WithMany().HasForeignKey(c => c.RecorrenciaId)
+                    .OnDelete(DeleteBehavior.Restrict);
                 b.HasOne(c => c.Fornecedor)
                  .WithMany(m => m.Despesas)
                  .HasForeignKey(c => c.FornecedorId)
@@ -103,6 +103,14 @@ namespace CleverWeb.Data
                  .WithMany(t => t.Despesas)
                  .HasForeignKey(c => c.TenantId)
                  .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<RecorrenciaDespesa>(b =>
+            {
+                b.HasIndex(r => new { r.TenantId, r.ProximoVencimento });
+                b.HasOne(r => r.Tenant).WithMany().HasForeignKey(r => r.TenantId).OnDelete(DeleteBehavior.Restrict);
+                b.HasOne(r => r.Fornecedor).WithMany().HasForeignKey(r => r.FornecedorId).OnDelete(DeleteBehavior.Restrict);
+                b.HasQueryFilter(r => r.TenantId == CurrentTenantId);
             });
 
             modelBuilder.Entity<Fornecedor>(b =>
@@ -121,51 +129,44 @@ namespace CleverWeb.Data
                  .OnDelete(DeleteBehavior.Restrict);
             });
 
-            var tenantId = _tenantAccessor.CurrentTenantId;
-            if (tenantId.HasValue)
-            {
-                foreach (var entityType in modelBuilder.Model.GetEntityTypes())
-                {
-                    var clrType = entityType.ClrType;
-                    if (clrType == typeof(Tenant))
-                        continue;
+            modelBuilder.Entity<Usuario>().HasQueryFilter(x => x.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Membro>().HasQueryFilter(x => x.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Contribuicao>().HasQueryFilter(x => x.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Despesa>().HasQueryFilter(x => x.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Fornecedor>().HasQueryFilter(x => x.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Caixa>().HasQueryFilter(x => x.TenantId == CurrentTenantId);
 
-                    if (clrType.GetProperty("TenantId") != null)
-                    {
-                        modelBuilder.Entity(clrType).HasQueryFilter(
-                            CreateTenantFilter(clrType, tenantId.Value));
-                    }
-                }
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                var tenantProperty = entityType.FindProperty(TenantIdProperty);
+                if (tenantProperty != null)
+                    tenantProperty.IsConcurrencyToken = true;
             }
         }
 
         private void ApplyTenantToEntities()
         {
-            var tenantId = _tenantAccessor.CurrentTenantId;
-            if (!tenantId.HasValue)
-                return;
-
             foreach (var entry in ChangeTracker.Entries())
             {
-                if (entry.Entity == null)
+                if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                    || entry.Metadata.FindProperty(TenantIdProperty) == null)
                     continue;
 
-                var tenantProperty = entry.Entity.GetType().GetProperty("TenantId");
-                if (tenantProperty == null || tenantProperty.GetValue(entry.Entity) is not int || (int)tenantProperty.GetValue(entry.Entity)! != 0)
-                    continue;
+                var tenantId = CurrentTenantId;
+                if (tenantId is not > 0)
+                    throw new InvalidOperationException("Selecione uma igreja antes de gravar um registro.");
 
-                if (entry.State == EntityState.Added)
-                    tenantProperty.SetValue(entry.Entity, tenantId.Value);
+                var tenantProperty = entry.Property(TenantIdProperty);
+                var isNew = entry.State == EntityState.Added;
+                if (isNew && (int)tenantProperty.CurrentValue! == 0)
+                    tenantProperty.CurrentValue = tenantId.Value;
+
+                var canManageOtherChurches = _tenantAccessor.IsGlobalAdmin
+                    && (entry.Entity is Usuario || (isNew && entry.Entity is Membro));
+                if (!canManageOtherChurches && ((int)tenantProperty.CurrentValue! != tenantId
+                    || (!isNew && (int)tenantProperty.OriginalValue! != tenantId)))
+                    throw new InvalidOperationException("O registro não pertence à igreja atual.");
             }
-        }
-
-        private static LambdaExpression CreateTenantFilter(Type type, int tenantId)
-        {
-            var parameter = System.Linq.Expressions.Expression.Parameter(type, "entity");
-            var property = System.Linq.Expressions.Expression.Property(parameter, "TenantId");
-            var constant = System.Linq.Expressions.Expression.Constant(tenantId);
-            var comparison = System.Linq.Expressions.Expression.Equal(property, constant);
-            return System.Linq.Expressions.Expression.Lambda(comparison, parameter);
         }
     }
 }

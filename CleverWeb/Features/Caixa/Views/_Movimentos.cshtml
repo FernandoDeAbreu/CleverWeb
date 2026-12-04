@@ -1,0 +1,21 @@
+@using CleverWeb.Features.Caixa.ViewModels
+@model IEnumerable<MovimentoCaixaViewModel>
+<div class="list-group list-group-flush record-list">
+    @if (!Model.Any())
+    {
+        <div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>Nenhum movimento encontrado.</div>
+    }
+    @foreach (var item in Model)
+    {
+        <div class="list-group-item record-row">
+            <span class="record-name__icon" aria-hidden="true">
+                <i class="bi @(item.Tipo == "Entrada" ? "bi-arrow-down-left" : "bi-arrow-up-right")"></i>
+            </span>
+            <div class="record-row__info">
+                <span class="record-name__title">@item.Origem</span>
+                <span class="record-name__subtitle">@item.Descricao · @item.Data.ToString("dd/MM/yyyy")</span>
+            </div>
+            <span class="record-row__amount @(item.Tipo == "Entrada" ? "text-success" : "text-danger")">@item.Valor.ToString("C")</span>
+        </div>
+    }
+</div>

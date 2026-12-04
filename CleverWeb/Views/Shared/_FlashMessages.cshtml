@@ -1,0 +1,17 @@
+@{
+    var mensagens = new[]
+    {
+        (Texto: (TempData["Success"] ?? TempData["MensagemSucesso"]) as string, Tipo: "success", Icone: "check-circle"),
+        (Texto: (TempData["Error"] ?? TempData["MensagemErro"]) as string, Tipo: "danger", Icone: "exclamation-circle")
+    };
+}
+@foreach (var mensagem in mensagens)
+{
+    if (!string.IsNullOrWhiteSpace(mensagem.Texto))
+    {
+        <div class="alert alert-@mensagem.Tipo alert-dismissible fade show" role="alert">
+            <i class="bi bi-@mensagem.Icone me-2" aria-hidden="true"></i>@mensagem.Texto
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+        </div>
+    }
+}

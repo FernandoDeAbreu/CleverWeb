@@ -2,12 +2,15 @@
 using CleverWeb.Models;
 using Microsoft.AspNetCore.Cryptography.KeyDerivation;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace CleverWeb.Features.Auth.Services
 {
     public class AuthService
     {
+        public const string SessionVersionClaim = "credential_version";
         private readonly CleverDbContext _db;
 
         public AuthService(CleverDbContext db)
@@ -17,15 +20,51 @@ namespace CleverWeb.Features.Auth.Services
 
         public Usuario? Autenticar(string username, string senha, int? tenantId = null)
         {
+            if (SenhaAdministrativaPublicada(senha))
+                return null;
+
             var user = _db.Usuario
-                .Include(u => u.Membro)
-                .FirstOrDefault(u => u.UserName == username && u.Ativo);
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefault(u => u.UserName == username && u.Ativo && u.Tenant.Ativo
+                    && (!tenantId.HasValue || u.TenantId == tenantId));
 
-            if (user == null) return null;
+            if (user == null || !VerificarSenha(senha, user.PasswordHash))
+                return null;
 
-            var verificarSenha = VerificarSenha(senha, user.PasswordHash) ? user : null;
-            return verificarSenha;
+            user.Membro = _db.Membro.IgnoreQueryFilters().AsNoTracking()
+                .FirstOrDefault(m => m.Id == user.MembroId && m.TenantId == user.TenantId);
+            return user;
         }
+
+        public Task<bool> SessaoValida(ClaimsPrincipal? principal)
+        {
+            if (!int.TryParse(principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+                || !int.TryParse(principal?.FindFirstValue("tenant_id"), out var tenantId)
+                || principal?.FindFirstValue(SessionVersionClaim) is not { } versao)
+                return Task.FromResult(false);
+
+            return VerificarSessao(id, tenantId, principal.HasClaim("is_global_admin", "true"), versao);
+        }
+
+        private async Task<bool> VerificarSessao(int id, int tenantId, bool admin, string versao)
+        {
+            var hash = await _db.Usuario.IgnoreQueryFilters()
+                .Where(u => u.Id == id && u.TenantId == tenantId && u.Ativo && u.Tenant.Ativo && u.IsGlobalAdmin == admin)
+                .Select(u => u.PasswordHash)
+                .SingleOrDefaultAsync();
+
+            return hash != null && VersaoSessao(hash) == versao;
+        }
+
+        public static string VersaoSessao(string hash) => Digest(hash);
+
+        // Impressões das duas senhas administrativas removidas do provisionamento antigo.
+        internal static bool SenhaAdministrativaPublicada(string senha) => Digest(senha) is
+            "240BE518FABD2724DDB6F04EEB1DA5967448D7E831C08C8FA822809F74C720A9"
+            or "0A19533D8EAE0719D0E75B3CFB2D80808111B7612756418145CC7103E621F352";
+
+        private static string Digest(string valor) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(valor)));
 
         public List<CleverWeb.Models.Tenant> ObterTenantsAtivos()
         {
@@ -65,23 +104,20 @@ namespace CleverWeb.Features.Auth.Services
             if (parts.Length != 2)
                 return false;
 
-            var salt = Convert.FromBase64String(parts[0]);
-            var hashOriginal = parts[1];
+            Span<byte> salt = stackalloc byte[16];
+            Span<byte> hashOriginal = stackalloc byte[32];
+            if (!Convert.TryFromBase64String(parts[0], salt, out var saltLength) || saltLength != salt.Length
+                || !Convert.TryFromBase64String(parts[1], hashOriginal, out var hashLength) || hashLength != hashOriginal.Length)
+                return false;
 
-            var hashTentativa = Convert.ToBase64String(
-                KeyDerivation.Pbkdf2(
-                    password: senha,
-                    salt: salt,
-                    prf: KeyDerivationPrf.HMACSHA256,
-                    iterationCount: 100_000,
-                    numBytesRequested: 256 / 8
-                )
-            );
+            var hashTentativa = KeyDerivation.Pbkdf2(
+                password: senha,
+                salt: salt.ToArray(),
+                prf: KeyDerivationPrf.HMACSHA256,
+                iterationCount: 100_000,
+                numBytesRequested: 256 / 8);
 
-            return hashOriginal == hashTentativa;
+            return CryptographicOperations.FixedTimeEquals(hashOriginal, hashTentativa);
         }
-
-
-
     }
 }

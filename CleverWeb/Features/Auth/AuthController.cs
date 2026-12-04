@@ -8,7 +8,6 @@ using System.Security.Claims;
 
 namespace CleverWeb.Features.Auth
 {
-    [AllowAnonymous]
     public class AuthController : Controller
     {
         private readonly AuthService _authService;
@@ -19,12 +18,15 @@ namespace CleverWeb.Features.Auth
         }
 
         [HttpGet("/login")]
+        [AllowAnonymous]
         public IActionResult Login()
         {
             return View(new LoginViewModel());
         }
 
         [HttpPost("/login")]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
             if (!ModelState.IsValid) return View(model);
@@ -47,7 +49,8 @@ namespace CleverWeb.Features.Auth
             new Claim("tenant_id", usuario.TenantId.ToString()),
             new Claim("tenant_slug", _authService.ObterSlugTenant(usuario.TenantId)),
             new Claim("tenant_name", tenantNome),
-            new Claim("is_global_admin", usuario.IsGlobalAdmin ? "true" : "false")
+            new Claim("is_global_admin", usuario.IsGlobalAdmin ? "true" : "false"),
+            new Claim(AuthService.SessionVersionClaim, AuthService.VersaoSessao(usuario.PasswordHash))
         };
 
             var identity = new ClaimsIdentity(
@@ -61,6 +64,8 @@ namespace CleverWeb.Features.Auth
         }
 
         [HttpPost("/logout")]
+        [Authorize]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
             await HttpContext.SignOutAsync();

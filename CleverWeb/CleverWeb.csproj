@@ -4,7 +4,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <DefaultItemExcludes>$(DefaultItemExcludes);**/publish/**;**/publish-test/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/publish/**;**/publish-test/**;CleverWeb.Tests/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,10 +24,6 @@
 
   <ItemGroup>
     <Folder Include="Features\Dashboard\Services\" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Remove="CleverWeb.Tests\**" />
   </ItemGroup>
 
   <ItemGroup>

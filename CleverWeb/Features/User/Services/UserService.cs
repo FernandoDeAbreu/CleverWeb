@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Cryptography.KeyDerivation;
 using CleverWeb.Data;
 using CleverWeb.Features.Auth.Services;
 using CleverWeb.Infrastructure.Tenant;
+using Microsoft.EntityFrameworkCore;
 
 namespace CleverWeb.Features.Users.Services
 {
@@ -20,18 +21,26 @@ namespace CleverWeb.Features.Users.Services
 
         public bool UsuarioExiste(string username)
         {
-            return _context.Usuario.Any(u => u.UserName == username);
+            return _context.Usuario.IgnoreQueryFilters().Any(u => u.UserName == username);
         }
 
         public bool UsuarioExiste(string username, int tenantId)
         {
-            return _context.Usuario.Any(u => u.UserName == username);
+            return UsuarioExiste(username);
         }
+
+        private IQueryable<Models.Usuario> UsuariosVisiveis => _tenantAccessor.IsGlobalAdmin
+            ? _context.Usuario.IgnoreQueryFilters()
+            : _context.Usuario;
+
+        private IQueryable<Models.Membro> MembrosVisiveis => _tenantAccessor.IsGlobalAdmin
+            ? _context.Membro.IgnoreQueryFilters()
+            : _context.Membro;
 
         public List<Models.Usuario> ObterUsuarios(int? tenantId = null)
         {
-            var tenantAtual = tenantId ?? _tenantAccessor.CurrentTenantId ?? 1;
-            return _context.Usuario
+            var tenantAtual = tenantId ?? _tenantAccessor.CurrentTenantId;
+            return UsuariosVisiveis
                 .Where(u => u.TenantId == tenantAtual)
                 .OrderBy(u => u.UserName)
                 .ToList();
@@ -39,16 +48,15 @@ namespace CleverWeb.Features.Users.Services
 
         public Models.Usuario? ObterUsuario(int id, int? tenantId = null)
         {
-            var tenantAtual = tenantId ?? _tenantAccessor.CurrentTenantId ?? 1;
-            return _context.Usuario.FirstOrDefault(u => u.Id == id && u.TenantId == tenantAtual);
+            return UsuariosVisiveis.FirstOrDefault(u => u.Id == id && (tenantId == null || u.TenantId == tenantId));
         }
 
         public void CriarUsuario(string username, string senha, int? tenantId = null, int? membroId = null, bool isGlobalAdmin = false, bool ativo = true)
         {
-            var tenantAtual = tenantId ?? _tenantAccessor.CurrentTenantId ?? 1;
-            var membroAtual = membroId ?? _context.Membro.FirstOrDefault(m => m.TenantId == tenantAtual)?.Id ?? 0;
-
-            if (membroAtual <= 0)
+            var tenantAtual = tenantId ?? _tenantAccessor.CurrentTenantId ?? 0;
+            var membroAtual = MembrosVisiveis.Where(m => m.TenantId == tenantAtual && (membroId == null || m.Id == membroId))
+                .OrderBy(m => m.Id).Select(m => m.Id).FirstOrDefault();
+            if (membroAtual == 0 || (isGlobalAdmin && !_tenantAccessor.IsGlobalAdmin))
                 throw new InvalidOperationException("É obrigatório selecionar um membro válido para o usuário.");
 
             var usuario = new Models.Usuario
@@ -67,8 +75,7 @@ namespace CleverWeb.Features.Users.Services
 
         public bool AtualizarSenha(string username, string novaSenha, int? tenantId = null)
         {
-            var tenantAtual = tenantId ?? _tenantAccessor.CurrentTenantId ?? 1;
-            var usuario = _context.Usuario.FirstOrDefault(u => u.UserName == username);
+            var usuario = UsuariosVisiveis.FirstOrDefault(u => u.UserName == username && (tenantId == null || u.TenantId == tenantId));
 
             if (usuario == null)
                 return false;
@@ -80,18 +87,17 @@ namespace CleverWeb.Features.Users.Services
 
         public bool AtualizarUsuario(int id, string username, bool ativo, bool isGlobalAdmin, int? tenantId = null, int? membroId = null, string? novaSenha = null)
         {
-            var tenantAtual = tenantId ?? _tenantAccessor.CurrentTenantId ?? 1;
-            var usuario = _context.Usuario.FirstOrDefault(u => u.Id == id);
-            if (usuario == null)
+            var usuario = UsuariosVisiveis.FirstOrDefault(u => u.Id == id);
+            if (usuario == null || !_tenantAccessor.IsGlobalAdmin)
                 return false;
 
-            var tenantDestino = tenantAtual;
+            var tenantDestino = tenantId ?? usuario.TenantId;
             var membroDestino = membroId ?? usuario.MembroId;
 
-            if (membroDestino <= 0 || !_context.Membro.Any(m => m.Id == membroDestino && m.TenantId == tenantDestino))
+            if (!MembrosVisiveis.Any(m => m.Id == membroDestino && m.TenantId == tenantDestino))
                 return false;
 
-            if (_context.Usuario.Any(u => u.UserName == username && u.Id != id))
+            if (_context.Usuario.IgnoreQueryFilters().Any(u => u.UserName == username && u.Id != id))
                 return false;
 
             usuario.UserName = username;
@@ -109,8 +115,7 @@ namespace CleverWeb.Features.Users.Services
 
         public bool ExcluirUsuario(int id, int? tenantId = null)
         {
-            var tenantAtual = tenantId ?? _tenantAccessor.CurrentTenantId ?? 1;
-            var usuario = _context.Usuario.FirstOrDefault(u => u.Id == id && u.TenantId == tenantAtual);
+            var usuario = ObterUsuario(id, tenantId);
             if (usuario == null)
                 return false;
 

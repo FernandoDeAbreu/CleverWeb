@@ -2,6 +2,7 @@ using CleverWeb.Data;
 using CleverWeb.Features.Tenant.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace CleverWeb.Features.Tenant
 {
@@ -156,12 +157,13 @@ namespace CleverWeb.Features.Tenant
             if (tenant == null)
                 return NotFound();
 
-            var hasRelation = _db.Usuario.Any(x => x.TenantId == id)
-                || _db.Membro.Any(x => x.TenantId == id)
-                || _db.Contribuicao.Any(x => x.TenantId == id)
-                || _db.Despesa.Any(x => x.TenantId == id)
-                || _db.Fornecedor.Any(x => x.TenantId == id)
-                || _db.Caixa.Any(x => x.TenantId == id);
+            var hasRelation = _db.Usuario.IgnoreQueryFilters().Any(x => x.TenantId == id)
+                || _db.Membro.IgnoreQueryFilters().Any(x => x.TenantId == id)
+                || _db.Contribuicao.IgnoreQueryFilters().Any(x => x.TenantId == id)
+                || _db.Despesa.IgnoreQueryFilters().Any(x => x.TenantId == id)
+                || _db.RecorrenciaDespesa.IgnoreQueryFilters().Any(x => x.TenantId == id)
+                || _db.Fornecedor.IgnoreQueryFilters().Any(x => x.TenantId == id)
+                || _db.Caixa.IgnoreQueryFilters().Any(x => x.TenantId == id);
 
             if (hasRelation)
             {

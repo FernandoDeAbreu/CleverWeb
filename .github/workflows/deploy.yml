@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
 
 jobs:
   build-and-deploy:
@@ -19,15 +22,20 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Restore
-        run: dotnet restore CleverWeb/CleverWeb.csproj
+        run: dotnet restore CleverWeb.sln
 
       - name: Build
-        run: dotnet build CleverWeb/CleverWeb.csproj --configuration Release --no-restore
+        run: dotnet build CleverWeb.sln --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test CleverWeb.sln --configuration Release --no-build --no-restore
 
       - name: Publish
+        if: github.event_name == 'push'
         run: dotnet publish CleverWeb/CleverWeb.csproj --configuration Release --output ./publish --no-build
 
       - name: Verify published artifact
+        if: github.event_name == 'push'
         run: |
           echo "========================================"
           echo "COMMIT PUBLICADO"
@@ -47,6 +55,7 @@ jobs:
           ls -lh ./publish/CleverWeb.dll
 
       - name: Setup SSH
+        if: github.event_name == 'push'
         run: |
           mkdir -p ~/.ssh
 
@@ -61,6 +70,7 @@ jobs:
             ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
 
       - name: Test SSH connection
+        if: github.event_name == 'push'
         run: |
           ssh -vvv \
             -o BatchMode=yes \
@@ -75,6 +85,7 @@ jobs:
             "echo SSH_OK"
 
       - name: Deploy
+        if: github.event_name == 'push'
         run: |
           rsync -avz --delete \
             -e "ssh -o IdentitiesOnly=yes -i ~/.ssh/cleverweb_deploy -p ${{ secrets.VPS_PORT }}" \
@@ -82,6 +93,7 @@ jobs:
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/gestaoieada/
 
       - name: Verify deployed artifact
+        if: github.event_name == 'push'
         run: |
           echo "========================================"
           echo "HASH DO DLL NO VPS"
@@ -95,6 +107,7 @@ jobs:
             "sha256sum /var/www/gestaoieada/CleverWeb.dll"
 
       - name: Restart application
+        if: github.event_name == 'push'
         run: |
           ssh \
             -o IdentitiesOnly=yes \
@@ -104,6 +117,7 @@ jobs:
             "sudo systemctl restart gestaoieada"
 
       - name: Verify application service
+        if: github.event_name == 'push'
         run: |
           ssh \
             -o IdentitiesOnly=yes \

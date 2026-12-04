@@ -1,34 +1,15 @@
-﻿using CleverWeb.Features.Auth.Services;
 using Microsoft.EntityFrameworkCore.Migrations;
 
-#nullable disable
+namespace CleverWeb.Migrations;
 
-namespace CleverWeb.Migrations
+public partial class AdicionarUsuarioFernandoAbreu : Migration
 {
-    /// <inheritdoc />
-    public partial class AdicionarUsuarioFernandoAbreu : Migration
+    protected override void Up(MigrationBuilder migrationBuilder)
     {
-        private const string UserName = "fernando.abreu";
+        // Mantém a migração no histórico e delega o provisionamento à configuração de inicialização.
+    }
 
-        /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
-            var passwordHash = AuthService.HashSenha("temp123");
-
-            migrationBuilder.Sql($@"
-INSERT INTO ""Usuario"" (""TenantId"", ""MembroId"", ""UserName"", ""PasswordHash"", ""Ativo"", ""IsGlobalAdmin"")
-SELECT m.""TenantId"", m.""Id"", '{UserName}', '{passwordHash}', 1, 1
-FROM ""Membro"" m
-WHERE m.""Email"" = 'fernando.abreu@email.com'
-  AND NOT EXISTS (SELECT 1 FROM ""Usuario"" u WHERE u.""UserName"" = '{UserName}')
-LIMIT 1;
-");
-        }
-
-        /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.Sql($@"DELETE FROM ""Usuario"" WHERE ""UserName"" = '{UserName}';");
-        }
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
     }
 }

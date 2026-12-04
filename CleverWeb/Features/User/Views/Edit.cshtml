@@ -9,14 +9,12 @@
         <div class="form-card__header">
             <span class="record-name__icon"><i class="bi bi-person-gear"></i></span>
             <div>
-                <div class="section-header__eyebrow">Configuração de acesso</div>
-                <h2>Editar usuário</h2>
-                <p>Atualize os dados, permissões e status desta conta.</p>
+                <h1 class="page-title">Editar usuário</h1>
             </div>
         </div>
 
         <form asp-action="Edit" method="post">
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
             <div class="form-section-title"><i class="bi bi-person-vcard"></i> Dados da conta</div>
 
@@ -31,7 +29,7 @@
                 <div class="mb-3">
                     <label asp-for="TenantId" class="form-label"></label>
                     <select asp-for="TenantId" asp-items="Model.TenantOptions" class="form-select">
-                        <option value="">Selecione a igreja/tenant</option>
+                        <option value="">Selecione a igreja</option>
                     </select>
                     <span asp-validation-for="TenantId" class="text-danger"></span>
                 </div>
@@ -79,7 +77,7 @@
             <div class="form-actions">
                 <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
                 <button type="submit" class="btn btn-primary">Salvar alterações</button>
-                <button type="submit" formaction="@Url.Action("Delete", "User", new { id = Model.Id })" formmethod="post" class="btn btn-danger ms-auto" onclick="return confirm('Deseja realmente excluir este usuário?');">
+                <button type="submit" formaction="@Url.Action("Delete", "User", new { id = Model.Id })" formmethod="post" class="btn btn-outline-danger ms-auto" onclick="return confirm('Deseja realmente excluir este usuário?');">
                     <i class="bi bi-trash3 me-1"></i>Excluir
                 </button>
             </div>

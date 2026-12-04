@@ -1,0 +1,42 @@
+@model IReadOnlyList<CleverWeb.Models.RecorrenciaDespesa>
+@{
+    ViewData["Title"] = "Despesas fixas";
+}
+<div class="page-shell">
+    <header class="section-header">
+        <h1 class="page-title">Despesas fixas</h1>
+        <a asp-action="Index" class="btn btn-outline-secondary">Voltar às despesas</a>
+    </header>
+    <section class="card-panel">
+        <div class="card-panel__header"><h2>Recorrências mensais</h2></div>
+        <div class="list-group list-group-flush record-list">
+            @if (Model.Count == 0)
+            {
+                <div class="empty-state"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Nenhuma despesa fixa cadastrada.</div>
+            }
+            @foreach (var recorrencia in Model)
+            {
+                <div class="list-group-item record-row flex-wrap">
+                    <span class="record-name__icon" aria-hidden="true"><i class="bi bi-arrow-repeat"></i></span>
+                    <div class="record-row__info">
+                        <span class="record-name__title">@recorrencia.Descricao</span>
+                        <span class="record-name__subtitle">@recorrencia.Fornecedor?.Descricao · @recorrencia.CaixaSaida</span>
+                        @if (recorrencia.ProximoVencimento is { } proximo)
+                        {
+                            <span class="record-name__subtitle">Próximo vencimento em @proximo.ToString("dd/MM/yyyy")</span>
+                        }
+                        else
+                        {
+                            <span class="status-pill inactive">Encerrada</span>
+                        }
+                    </div>
+                    <strong>@recorrencia.Valor.ToString("C")</strong>
+                    @if (recorrencia.ProximoVencimento.HasValue)
+                    {
+                        <a asp-action="EditarRecorrencia" asp-route-id="@recorrencia.Id" class="btn btn-outline-secondary">Editar</a>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+</div>

@@ -58,7 +58,7 @@ namespace CleverWeb.Data.Reports
                      .BorderTop(0.5f)
                      .BorderRight(0.5f)
                      .BorderLeft(0.5f)
-                     .Text($" Movimento do caixa de {_ralatorio.Filtro.TipoContribuicao} no período {_ralatorio.Caixa.DtInicial:dd/MM/yyyy} à {_ralatorio.Caixa.DtFinal:dd/MM/yyyy} ").FontSize(12).Bold().ParagraphSpacing(10);
+                     .Text($" Movimento do caixa de {_ralatorio.Caixa.TipoContribuicao} no período {_ralatorio.Caixa.DtInicial:dd/MM/yyyy} à {_ralatorio.Caixa.DtFinal:dd/MM/yyyy} ").FontSize(12).Bold().ParagraphSpacing(10);
                     col.Item()
                      .BorderRight(0.5f)
                      .BorderLeft(0.5f).Text($" Congregação: {_tenantName} | {_tenantAddress} ").FontSize(12);
@@ -140,7 +140,7 @@ namespace CleverWeb.Data.Reports
                 table.Cell().ColumnSpan(3).Text($" ");
                 table.Cell().ColumnSpan(3).Text($" ");
 
-                if (_ralatorio.Filtro.TipoContribuicao != Shared.Enums.TipoContribuicao.Missão)
+                if (_ralatorio.Caixa.TipoContribuicao != Shared.Enums.TipoContribuicao.Missão)
                 {
                     SaldoCaixa(table);
                 }

@@ -1,133 +1,99 @@
-﻿@using CleverWeb.Features.Dashboard.ViewModels
+@using CleverWeb.Features.Dashboard.ViewModels
 @model DashboardViewModel
-
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = "Painel";
     var total = Model.SaldoCaixaDizimo + Model.SaldoCaixaOfertas + Model.SaldoCaixaMissao;
-    var chartLabels = System.Text.Json.JsonSerializer.Serialize(Model.Periodos);
-    var incomeData = System.Text.Json.JsonSerializer.Serialize(Model.EntradasPorPeriodo);
-    var expenseData = System.Text.Json.JsonSerializer.Serialize(Model.SaidasPorPeriodo);
-    var memberData = System.Text.Json.JsonSerializer.Serialize(Model.MembrosPorPeriodo);
+    var movimentoMaximo = Model.EntradasPorPeriodo.Concat(Model.SaidasPorPeriodo).DefaultIfEmpty(0).Max();
+    int Altura(decimal valor, decimal maximo) => maximo > 0 ? (int)Math.Round(100 * valor / maximo) : 0;
+    var saldos = new[]
+    {
+        (Nome: "Dízimos", Valor: Model.SaldoCaixaDizimo, Icone: "piggy-bank", Cor: "primary"),
+        (Nome: "Ofertas", Valor: Model.SaldoCaixaOfertas, Icone: "gift", Cor: "warning"),
+        (Nome: "Missões", Valor: Model.SaldoCaixaMissao, Icone: "globe2", Cor: "success")
+    };
 }
 
 <div class="dashboard-shell">
-    <div class="dashboard-header">
-        <div>
-            <div class="section-header__eyebrow"><i class="bi bi-grid-1x2-fill"></i> Visão geral</div>
-            <h1>Dashboard</h1>
-            <p class="section-header__description">Acompanhe a saúde financeira e o crescimento da igreja.</p>
-        </div>
-        <span class="dashboard-date"><i class="bi bi-calendar3"></i> @DateTime.Today.ToString("dd 'de' MMMM", new System.Globalization.CultureInfo("pt-BR"))</span>
+    <header class="dashboard-header">
+        <h1>Painel</h1>
+        <span class="dashboard-date"><i class="bi bi-calendar3" aria-hidden="true"></i> @DateTime.Today.ToString("dd 'de' MMMM 'de' yyyy")</span>
+    </header>
+
+    <section class="dashboard-summary" aria-label="Saldo em caixa">
+        <span class="dashboard-summary__label">Saldo total em caixa</span>
+        <strong class="dashboard-summary__value">@total.ToString("C")</strong>
+    </section>
+
+    <div class="metric-grid metric-grid--three">
+        @foreach (var saldo in saldos)
+        {
+            <div class="metric-card metric-card--@saldo.Cor">
+                <span class="metric-card__icon" aria-hidden="true"><i class="bi bi-@saldo.Icone"></i></span>
+                <span class="metric-card__title">@saldo.Nome</span>
+                <strong class="metric-card__value">@saldo.Valor.ToString("C")</strong>
+            </div>
+        }
     </div>
 
-
-    <div class="dashboard-summary">
-        <div>
-            <span class="dashboard-summary__label">Saldo total em caixa</span>
-            <strong class="dashboard-summary__value">@total.ToString("C")</strong>
-            <span class="dashboard-summary__hint"><i class="bi bi-graph-up-arrow"></i> Movimento dos últimos 7 dias</span>
+    <section class="panel">
+        <div class="panel__header panel__header--split">
+            <div><h2>Movimentação financeira</h2><span>Últimos 7 dias</span></div>
+            <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
         </div>
-        <i class="bi bi-bar-chart-line-fill dashboard-summary__watermark"></i>
-    </div>
-
-    <div class="metric-grid">
-        <div class="metric-card metric-card--members">
-            <div class="metric-card__icon"><i class="bi bi-people-fill"></i></div>
-            <span class="metric-card__title">Membros cadastrados</span>
-            <span class="metric-card__value">@Model.TotalMembros</span>
-            <span class="metric-card__note"><i class="bi bi-person-plus"></i> @Model.NovosMembrosNoMes neste mês</span>
-        </div>
-        <div class="metric-card metric-card--primary">
-            <div class="metric-card__icon">
-                <i class="bi bi-piggy-bank-fill"></i>
-            </div>
-            <span class="metric-card__title">Dízimos</span>
-            <span class="metric-card__value">@Model.SaldoCaixaDizimo.ToString("C")</span>
-        </div>
-
-        <div class="metric-card metric-card--warning">
-            <div class="metric-card__icon">
-                <i class="bi bi-gift-fill"></i>
-            </div>
-            <span class="metric-card__title">Ofertas</span>
-            <span class="metric-card__value">@Model.SaldoCaixaOfertas.ToString("C")</span>
-        </div>
-
-        <div class="metric-card metric-card--success">
-            <div class="metric-card__icon">
-                <i class="bi bi-globe2"></i>
-            </div>
-            <span class="metric-card__title">Missões</span>
-            <span class="metric-card__value">@Model.SaldoCaixaMissao.ToString("C")</span>
-        </div>
-    </div>
-
-    <div class="dashboard-chart-grid">
-        <div class="panel chart-panel">
-            <div class="panel__header panel__header--split">
-                <div><h2>Movimentação financeira</h2><span>Entradas e saídas nos últimos 7 dias</span></div>
-                <i class="bi bi-bar-chart-line"></i>
-            </div>
-            <div class="chart-container"><canvas id="cashFlowChart"></canvas></div>
-            <div class="chart-totals">
-                <span><i class="bi bi-arrow-down-left"></i> Entradas <strong>@Model.EntradasUltimosSeteDias.ToString("C")</strong></span>
-                <span><i class="bi bi-arrow-up-right"></i> Saídas <strong>@Model.SaidasUltimosSeteDias.ToString("C")</strong></span>
-            </div>
-        </div>
-        <div class="panel chart-panel">
-            <div class="panel__header panel__header--split">
-                <div><h2>Novos membros</h2><span>Cadastros realizados nos últimos 7 dias</span></div>
-                <i class="bi bi-people"></i>
-            </div>
-            <div class="chart-container"><canvas id="membersChart"></canvas></div>
-            <div class="chart-callout"><i class="bi bi-people-fill"></i><span><strong>@Model.NovosMembrosNoMes</strong> novos membros no mês atual</span></div>
-        </div>
-    </div>
-
-    <div class="panel">
-        <div class="panel__header">
-            <h2>Últimas atividades</h2>
-        </div>
-        <div class="panel__body">
-            <div class="list-group list-group-flush activity-list">
-                @if (!Model.Lista.Any())
+        <div class="chart-container">
+            <div class="chart-bars" aria-hidden="true">
+                @foreach (var dia in Model.Periodos.Select((data, i) => (data, i)))
                 {
-                    <div class="dashboard-empty"><i class="bi bi-inbox"></i>Nenhuma atividade recente.</div>
-                }
-                @foreach (var item in Model.Lista)
-                {
-                    <a class="list-group-item list-group-item-action">
-                        <div class="d-flex align-items-center">
-                            <div class="flex-grow-1">
-                                <div class="fw-semibold text-dark">@item.Origem</div>
-                                <small class="text-muted d-block">@item.TipoContribuicao</small>
-                                <small class="text-muted">
-                                    <i class="bi bi-calendar3 me-1"></i>@item.Data.ToString("dd/MM/yyyy")
-                                </small>
-                            </div>
-
-                            <div class="text-end ms-3">
-                                <span class="fw-bold @(item.Tipo == "Entrada" ? "text-success" : "text-danger")">
-                                    @item.Valor.ToString("C")
-                                </span>
-                            </div>
+                    var entrada = Model.EntradasPorPeriodo[dia.i];
+                    var saida = Model.SaidasPorPeriodo[dia.i];
+                    <div class="chart-bars__day" title="@dia.data · Entradas @entrada.ToString("C") · Saídas @saida.ToString("C")">
+                        <div class="chart-bars__track">
+                            <span class="chart-bars__bar" style="--bar-height: @(Altura(entrada, movimentoMaximo))%"></span>
+                            <span class="chart-bars__bar chart-bars__bar--expense" style="--bar-height: @(Altura(saida, movimentoMaximo))%"></span>
                         </div>
-                    </a>
+                        <span class="chart-bars__label">@dia.data</span>
+                    </div>
                 }
             </div>
         </div>
-    </div>
-</div>
+        <div class="chart-totals">
+            <span><i class="chart-marker" aria-hidden="true"></i> Entradas <strong>@Model.EntradasUltimosSeteDias.ToString("C")</strong></span>
+            <span><i class="chart-marker chart-marker--expense" aria-hidden="true"></i> Saídas <strong>@Model.SaidasUltimosSeteDias.ToString("C")</strong></span>
+        </div>
+        <details class="chart-data">
+            <summary>Valores por dia</summary>
+            <table class="table data-table mb-0" aria-label="Movimentação financeira por dia">
+                <thead><tr><th scope="col">Dia</th><th scope="col">Entradas</th><th scope="col">Saídas</th></tr></thead>
+                <tbody>
+                    @foreach (var dia in Model.Periodos.Select((data, i) => (data, i)))
+                    {
+                        <tr><td>@dia.data</td><td>@Model.EntradasPorPeriodo[dia.i].ToString("C")</td><td>@Model.SaidasPorPeriodo[dia.i].ToString("C")</td></tr>
+                    }
+                </tbody>
+            </table>
+        </details>
+    </section>
 
-@section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-    <script>
-        const labels = @Html.Raw(chartLabels);
-        const incomeData = @Html.Raw(incomeData);
-        const expenseData = @Html.Raw(expenseData);
-        const memberData = @Html.Raw(memberData);
-        const chartOptions = { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => `${context.dataset.label}: ${Number(context.raw).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` } } }, scales: { y: { beginAtZero: true, grid: { color: '#edf2f7' }, ticks: { color: '#94a3b8' } }, x: { grid: { display: false }, ticks: { color: '#64748b' } } } };
-        new Chart(document.getElementById('cashFlowChart'), { type: 'line', data: { labels, datasets: [{ label: 'Entradas', data: incomeData, borderColor: '#0d6efd', backgroundColor: 'rgba(13, 110, 253, 0.1)', fill: true, tension: 0.35, pointRadius: 3 }, { label: 'Saídas', data: expenseData, borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.08)', fill: true, tension: 0.35, pointRadius: 3 }] }, options: chartOptions });
-        new Chart(document.getElementById('membersChart'), { type: 'bar', data: { labels, datasets: [{ label: 'Membros', data: memberData, backgroundColor: '#10b981', borderRadius: 6, maxBarThickness: 28 }] }, options: { ...chartOptions, plugins: { ...chartOptions.plugins, tooltip: { callbacks: { label: context => `${context.raw} membro(s)` } } } } });
-    </script>
-}
+    <section class="panel">
+        <div class="panel__header"><h2>Últimas atividades</h2></div>
+        <div class="list-group list-group-flush record-list">
+            @if (!Model.Lista.Any())
+            {
+                <div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>Nenhuma atividade recente.</div>
+            }
+            @foreach (var item in Model.Lista)
+            {
+                var entrada = item.Tipo == "Entrada";
+                <a asp-controller="@(entrada ? "Contribuicao" : "Despesa")" asp-action="Details" asp-route-id="@item.Id"
+                   class="list-group-item list-group-item-action record-row">
+                    <span class="record-name__icon" aria-hidden="true"><i class="bi @(entrada ? "bi-arrow-down-left" : "bi-arrow-up-right")"></i></span>
+                    <div class="record-row__info">
+                        <span class="record-name__title">@item.Origem</span>
+                        <span class="record-name__subtitle">@item.TipoContribuicao · @item.Data.ToString("dd/MM/yyyy")</span>
+                    </div>
+                    <span class="record-row__amount @(entrada ? "text-success" : "text-danger")">@item.Valor.ToString("C")</span>
+                </a>
+            }
+        </div>
+    </section>
+</div>

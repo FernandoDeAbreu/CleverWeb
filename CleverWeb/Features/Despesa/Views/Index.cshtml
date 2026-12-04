@@ -1,123 +1,114 @@
-﻿@using CleverWeb.Features.Despesa.ViewModels
 @using System.Globalization
-@model IEnumerable<DespesaViewModel>
-
+@using CleverWeb.Features.Despesa.ViewModels
+@using CleverWeb.Features.Shared
+@model ListaDespesasViewModel
 @{
     ViewData["Title"] = "Despesas";
-}
-
-<h5 class="mb-3 fw-bold text-danger">
-    <i class="bi bi-graph-down-arrow text-danger"></i> Despesas
-</h5>
-
-@if (TempData["Success"] is string sucesso)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        @sucesso
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
-    </div>
-}
-
-@if (TempData["Error"] is string erro)
-{
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        @erro
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
-    </div>
-}
-
-<!-- Botão flutuante (ação primária) -->
-<a asp-action="Create"
-   asp-controller="Despesa"
-   class="fab-action bg-primary"
-   aria-label="Adicionar despesa">
-    <i class="bi bi-plus-lg"></i>
-</a>
-
-<div class="list-group record-list">
-    @foreach (var item in Model)
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var opcoes = new[] { (Valor: (string?)null, Texto: "Todas"), (Valor: "pendentes", Texto: "Pendentes"), (Valor: "pagas", Texto: "Pagas") };
+    var rotuloStatus = Model.Status switch
     {
-          <a asp-action="Details"
-              asp-controller="Despesa"
-              asp-route-id="@item.Id"
-              class="list-group-item list-group-item-action record-list__item py-3">
+        "pendentes" => "Total pendente",
+        "pagas" => "Total pago",
+        _ => "Total"
+    };
+    var rotuloPeriodo = Model.Periodo.Intervalo switch
+    {
+        IntervaloPeriodo.Diario => "do dia",
+        IntervaloPeriodo.Semanal => "da semana",
+        IntervaloPeriodo.Personalizado => "do período",
+        _ => "do mês"
+    };
+    var filtrosAdicionais = Model.Status is { } status ? new Dictionary<string, string> { ["status"] = status } : null;
+    var seletor = new SeletorPeriodoViewModel(Model.Periodo, "Período de vencimento", filtrosAdicionais);
+}
+<div class="page-shell">
+    <header class="section-header">
+        <h1 class="page-title">Despesas</h1>
+        <div class="page-actions">
+            <a asp-action="Recorrencias" class="btn btn-outline-secondary btn-icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Despesas fixas</a>
+            <a asp-action="Create" class="btn btn-primary btn-icon"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nova despesa</a>
+        </div>
+    </header>
 
-            <div class="d-flex align-items-center">
-                <div class="flex-grow-1">
-                    <div class="fw-semibold text-dark">
-                        @item.Fornecedor?.Descricao
-                    </div>
-
-                    <small class="text-muted d-block">
-                        Cx: @item.CaixaSaida • @item.Descricao
-                    </small>
-
-                    <small class="text-muted">
-                        <i class="bi bi-calendar3"></i>
-                        @item.DataPagamento.ToString("dd/MM/yyyy")
+    <section class="card-panel">
+        <div class="card-panel__header">
+            <div>
+                <h2>Lançamentos</h2>
+                <span class="card-panel__meta">@Model.TotalRegistros @(Model.TotalRegistros == 1 ? "registro" : "registros")</span>
+            </div>
+            <div class="text-end">
+                <span class="card-panel__meta d-block">@rotuloStatus @rotuloPeriodo</span>
+                <strong class="record-row__amount">@Model.ValorTotal.ToString("C", cultura)</strong>
+            </div>
+        </div>
+        <div class="card-body border-bottom period-filters">
+            <partial name="_SeletorPeriodo" model="seletor" />
+            <nav class="period-options" aria-label="Status do pagamento">
+                @foreach (var opcao in opcoes)
+                {
+                    <a asp-action="Index" asp-all-route-data="@Model.Periodo.ParaRota()" asp-route-status="@opcao.Valor"
+                       class="period-options__option" aria-current="@(Model.Status == opcao.Valor ? "true" : null)">
+                        <span class="period-options__mark" aria-hidden="true"></span>@opcao.Texto
+                    </a>
+                }
+            </nav>
+        </div>
+        <div class="list-group list-group-flush record-list">
+            @if (Model.Itens.Count == 0)
+            {
+                <div class="empty-state"><i class="bi bi-inbox" aria-hidden="true"></i>Nenhuma despesa encontrada.</div>
+            }
+            @foreach (var item in Model.Itens)
+            {
+                <a asp-action="@(item.Prevista ? "EditarRecorrencia" : "Details")"
+                   asp-route-id="@(item.Prevista ? item.RecorrenciaId : item.Id)"
+                   title="@(item.Prevista ? "Editar despesa fixa" : null)"
+                   class="list-group-item list-group-item-action record-row">
+                    <span class="record-name__icon" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+                    <div class="record-row__info">
+                        <span class="record-name__title">@item.Descricao</span>
+                        <span class="record-name__subtitle">@item.Fornecedor?.Descricao · @item.CaixaSaida</span>
+                        <span class="record-name__subtitle">
+                            Vence em @(item.DataVencimento?.ToString("dd/MM/yyyy"))
+                            @if (item.NumeroParcela.HasValue)
+                            {
+                                <span> · Parcela @item.NumeroParcela/@item.QuantidadeParcelas</span>
+                            }
+                            else if (item.RecorrenciaId.HasValue)
+                            {
+                                <span> · @(item.Prevista ? "Fixa · Prevista" : "Fixa")</span>
+                            }
+                        </span>
+                        <span class="status-pill @(item.Paga ? "" : "inactive")">@(item.Paga ? "Paga" : "Pendente")</span>
                         @if (item.CaixaId > 0)
                         {
-                            <span class="ms-1 text-secondary" title="Lançamento pertence a um caixa fechado" aria-label="Lançamento pertence a um caixa fechado">
-                                <i class="bi bi-lock-fill"></i>
-                            </span>
+                            <span class="status-pill inactive">Caixa fechado</span>
                         }
-                    </small>
+                    </div>
+                    <span class="record-row__amount @(item.Paga ? "text-danger" : "text-muted")">@item.Valor.ToString("C")</span>
+                    <i class="bi bi-chevron-right text-muted" aria-hidden="true"></i>
+                </a>
+            }
+        </div>
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav class="card-panel__footer" aria-label="Páginas de despesas">
+                <span class="card-panel__meta">Página @Model.Pagina de @Model.TotalPaginas · @Model.TotalRegistros registros</span>
+                <div class="page-actions">
+                    @if (Model.Pagina > 1)
+                    {
+                        <a asp-action="Index" asp-all-route-data="@Model.Periodo.ParaRota()" asp-route-status="@Model.Status" asp-route-pagina="@(Model.Pagina - 1)" class="btn btn-outline-secondary">Anterior</a>
+                    }
+                    @if (Model.Pagina < Model.TotalPaginas)
+                    {
+                        <a asp-action="Index" asp-all-route-data="@Model.Periodo.ParaRota()" asp-route-status="@Model.Status" asp-route-pagina="@(Model.Pagina + 1)" class="btn btn-outline-secondary">Próxima</a>
+                    }
                 </div>
-
-                <div class="text-end ms-3">
-                    <span class="fw-bold text-danger">
-                        @item.Valor.ToString("C", new CultureInfo("pt-BR"))
-                    </span>
-                </div>
-            </div>
-        </a>
-    }
-</div>
-
-
-<!-- CSS -->
-<style>
-    /* Floating Action Button */
-    .fab-action {
-        position: fixed;
-        bottom: 80px;
-        right: 16px;
-        width: 56px;
-        height: 56px;
-        border-radius: 50%;
-        color: #fff;
-        font-size: 24px;
-        box-shadow: 0 6px 12px rgba(0,0,0,.25);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 1000;
-        transition: transform .2s ease, box-shadow .2s ease;
-    }
-
-        .fab-action:active {
-            transform: scale(.95);
+            </nav>
         }
-
-    /* Lista */
-    .list-group-item {
-        border: 0;
-        border-bottom: 1px solid #eee;
-    }
-
-    /* Desktop refinamento */
-    media (min-width: 768px) {
-        .fab-action
-
-    {
-        bottom: 40px;
-        right: 40px;
-    }
-
-    .list-group-item {
-        border-radius: 8px;
-        margin-bottom: 8px;
-        border: 1px solid #eee;
-    }
-        
-</style>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/js/seletor-periodo.js" asp-append-version="true"></script>
+}

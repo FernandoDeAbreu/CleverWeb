@@ -9,15 +9,13 @@
         <div class="form-card__header">
             <span class="record-name__icon"><i class="bi bi-building-gear"></i></span>
             <div>
-                <div class="section-header__eyebrow">Configuração da unidade</div>
-                <h2>Editar igreja</h2>
-                <p>Atualize a identificação e a disponibilidade desta igreja.</p>
+                <h1 class="page-title">Editar igreja</h1>
             </div>
         </div>
 
         <form asp-action="Edit" asp-route-id="@ViewContext.RouteData.Values["id"]" method="post">
             @Html.AntiForgeryToken()
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
             <div class="form-section-title"><i class="bi bi-info-circle"></i> Identificação</div>
 
@@ -56,7 +54,7 @@
                 <button type="submit" formaction="@Url.Action("ToggleStatus", "Tenant", new { id = ViewContext.RouteData.Values["id"] })" formmethod="post" class="btn @(Model.Ativo ? "btn-secondary" : "btn-success")">
                     <i class="bi @(Model.Ativo ? "bi-pause-circle" : "bi-play-circle") me-1"></i>@(Model.Ativo ? "Desativar" : "Ativar")
                 </button>
-                <button type="submit" formaction="@Url.Action("Delete", "Tenant", new { id = ViewContext.RouteData.Values["id"] })" formmethod="post" class="btn btn-danger" onclick="return confirm('Deseja realmente excluir esta igreja?');">
+                <button type="submit" formaction="@Url.Action("Delete", "Tenant", new { id = ViewContext.RouteData.Values["id"] })" formmethod="post" class="btn btn-outline-danger" onclick="return confirm('Deseja realmente excluir esta igreja?');">
                     <i class="bi bi-trash3 me-1"></i>Excluir
                 </button>
             </div>

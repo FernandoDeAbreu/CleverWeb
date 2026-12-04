@@ -1,0 +1,56 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var secoes = new[]
+    {
+        (Nome: "Financeiro", Links: new[]
+        {
+            (Controller: "Dashboard", Action: "Index", Icon: "grid", Title: "Painel"),
+            (Controller: "Contribuicao", Action: "MembroList", Icon: "cash-stack", Title: "Contribuições"),
+            (Controller: "Despesa", Action: "Index", Icon: "receipt", Title: "Despesas"),
+            (Controller: "Caixa", Action: "Fechamento", Icon: "bank", Title: "Fechamento de caixa"),
+            (Controller: "Caixa", Action: "Index", Icon: "clock-history", Title: "Histórico de caixa"),
+            (Controller: "Contribuicao", Action: "Relatorio", Icon: "file-earmark-bar-graph", Title: "Relatório de contribuições")
+        }),
+        (Nome: "Cadastros", Links: new[]
+        {
+            (Controller: "Membro", Action: "Index", Icon: "people", Title: "Membros"),
+            (Controller: "Fornecedor", Action: "Index", Icon: "person-vcard", Title: "Fornecedores"),
+            (Controller: "User", Action: "Index", Icon: "person-gear", Title: "Usuários"),
+            (Controller: "Tenant", Action: "Index", Icon: "buildings", Title: "Igrejas")
+        })
+    };
+}
+<nav class="app-nav" aria-label="Navegação principal">
+    @foreach (var secao in secoes)
+    {
+        <div class="app-nav__group">
+            <p class="app-nav__title">@secao.Nome</p>
+            @foreach (var link in secao.Links)
+            {
+                if (link.Controller == "Tenant" && !User.HasClaim("is_global_admin", "true"))
+                {
+                    continue;
+                }
+
+                var ativo = controller == link.Controller && (link.Controller switch
+                {
+                    "Caixa" => link.Action == (action == "Fechamento" ? "Fechamento" : "Index"),
+                    "Contribuicao" => link.Action == (action == "Relatorio" ? "Relatorio" : "MembroList"),
+                    _ => true
+                });
+                <a class="app-nav__link" aria-current="@(ativo ? (action == link.Action ? "page" : "true") : null)"
+                   asp-controller="@link.Controller" asp-action="@link.Action">
+                    <i class="bi bi-@link.Icon" aria-hidden="true"></i>
+                    <span>@link.Title</span>
+                </a>
+            }
+        </div>
+    }
+</nav>
+<form asp-controller="Auth" asp-action="Logout" method="post" class="app-nav__logout">
+    <button type="submit" class="app-nav__link">
+        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+        <span>Sair</span>
+    </button>
+</form>

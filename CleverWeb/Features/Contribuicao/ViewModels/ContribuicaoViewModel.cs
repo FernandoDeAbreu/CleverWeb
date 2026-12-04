@@ -9,6 +9,7 @@ namespace CleverWeb.Features.Contribuicao.ViewModels
         public int Id { get; set; }
         public int MembroId { get; set; }
         public int CaixaID { get; set; }
+        public Guid? SolicitacaoId { get; set; }
 
         public Models.Membro? Membro { get; set; }
 

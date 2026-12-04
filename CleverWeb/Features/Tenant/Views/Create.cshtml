@@ -9,14 +9,12 @@
         <div class="form-card__header">
             <span class="record-name__icon"><i class="bi bi-building-add"></i></span>
             <div>
-                <div class="section-header__eyebrow">Nova unidade</div>
-                <h2>Nova igreja</h2>
-                <p>Cadastre uma igreja para organizar membros e acessos.</p>
+                <h1 class="page-title">Nova igreja</h1>
             </div>
         </div>
 
         <form asp-action="Create" method="post">
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
             <div class="form-section-title"><i class="bi bi-info-circle"></i> Identificação</div>
 
@@ -45,7 +43,7 @@
             </div>
 
             <div class="form-actions">
-                <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
                 <button type="submit" class="btn btn-primary">Salvar</button>
             </div>
         </form>
