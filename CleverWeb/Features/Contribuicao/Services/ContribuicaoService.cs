@@ -95,7 +95,7 @@ namespace CleverWeb.Features.Contribuicao.Services
             .Include(c => c.Membro)
             .FirstOrDefaultAsync(c => c.Id == id && c.MotivoExclusao == null);
 
-        public async Task<byte[]?> ImprimirComprovante(int id)
+        public async Task<byte[]?> ImprimirComprovante(int id, bool termico = false)
         {
             var contribuicao = await ObterComprovante(id);
             if (contribuicao == null)
@@ -106,7 +106,8 @@ namespace CleverWeb.Features.Contribuicao.Services
                 contribuicao,
                 tenant?.Nome ?? "Tenant",
                 tenant?.Endereco ?? string.Empty,
-                tenant?.PastorCongregacional ?? string.Empty);
+                tenant?.PastorCongregacional ?? string.Empty,
+                termico);
             return document.GeneratePdf();
         }
 

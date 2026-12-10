@@ -21,8 +21,10 @@
         <div class="card-panel__footer">
             <a asp-action="Index" class="btn btn-outline-secondary">Voltar</a>
             <div class="page-actions">
+                <a asp-action="ImprimirComprovante" asp-route-id="@Model.Id" asp-route-termico="true" target="_blank" rel="noopener"
+                   class="btn btn-outline-primary btn-icon"><i class="bi bi-printer" aria-hidden="true"></i> Imprimir 80 mm</a>
                 <a asp-action="ImprimirComprovante" asp-route-id="@Model.Id" target="_blank" rel="noopener"
-                   class="btn btn-outline-secondary btn-icon"><i class="bi bi-printer" aria-hidden="true"></i> Reimprimir PDF</a>
+                   class="btn btn-outline-secondary btn-icon"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF A4</a>
                 <button type="button" class="btn btn-primary btn-icon"
                         data-compartilhar-recibo="@Url.Action("ImprimirComprovante", new { id = Model.Id })"
                         data-arquivo-recibo="Recibo-@(Model.Id).pdf">

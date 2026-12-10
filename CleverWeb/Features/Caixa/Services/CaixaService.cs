@@ -53,6 +53,7 @@ namespace CleverWeb.Features.Caixa.Services
                                          contribuicao.Valor,
                                          Tipo = "Entrada",
                                          contribuicao.TipoContribuicao,
+                                         FormaPagto = (FormaPagto?)contribuicao.FormaPagto,
                                          Origem = membro != null ? membro.Nome : "Membro indisponível"
                                      };
 
@@ -68,6 +69,7 @@ namespace CleverWeb.Features.Caixa.Services
                                     Valor = -despesa.Valor,
                                     Tipo = "Saída",
                                     TipoContribuicao = despesa.CaixaSaida,
+                                    FormaPagto = (FormaPagto?)null,
                                     Origem = fornecedor != null ? fornecedor.Descricao : "Fornecedor indisponível"
                                 };
 
@@ -81,6 +83,7 @@ namespace CleverWeb.Features.Caixa.Services
                                                   Valor = m.Valor,
                                                   Tipo = m.Tipo,
                                                   TipoContribuicao = m.TipoContribuicao,
+                                                  FormaPagto = m.FormaPagto,
                                                   Origem = m.Origem
                                               })
                                               .OrderBy(m => m.Descricao).AsQueryable();
