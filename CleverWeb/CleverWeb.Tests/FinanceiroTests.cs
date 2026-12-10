@@ -280,13 +280,15 @@ public class FinanceiroTests
     }
 
     [Fact]
-    public async Task PainelMostraSaldoDaMissaoDoUltimoCaixaAtivo()
+    public async Task PainelSomaDizimosEOfertasEExibeMissoesZeradas()
     {
         using var banco = new BancoTeste();
         await using var db = banco.Abrir(1);
         db.Caixa.AddRange(
             new Caixa { Id = 1, TipoContribuicao = TipoContribuicao.Missão, SaldoAtual = 25.75m },
-            new Caixa { Id = 2, TipoContribuicao = TipoContribuicao.Missão, SaldoAtual = 10m, Cancelado = true });
+            new Caixa { Id = 2, TipoContribuicao = TipoContribuicao.Missão, SaldoAtual = 10m, Cancelado = true },
+            new Caixa { Id = 3, TipoContribuicao = TipoContribuicao.Dízimo, SaldoAtual = 50m },
+            new Caixa { Id = 4, TipoContribuicao = TipoContribuicao.Oferta, SaldoAtual = 15.50m });
         await db.SaveChangesAsync();
         var (_, _, caixas) = Servicos(db);
         var controller = new DashboardController(db, BancoTeste.Mapper, caixas)
@@ -301,7 +303,12 @@ public class FinanceiroTests
         };
 
         var view = Assert.IsType<ViewResult>(await controller.Index());
-        Assert.Equal(25.75m, Assert.IsType<DashboardViewModel>(view.Model).SaldoCaixaMissao);
+        var painel = Assert.IsType<DashboardViewModel>(view.Model);
+        Assert.Equal(50m, painel.SaldoCaixaDizimo);
+        Assert.Equal(15.50m, painel.SaldoCaixaOfertas);
+        Assert.Equal(65.50m, painel.SaldoCaixaTotal);
+        Assert.Equal(0m, painel.SaldoCaixaMissao);
+        Assert.Equal(25.75m, await caixas.ObterSaldoAtualAsync(TipoContribuicao.Missão));
     }
 
     [Fact]

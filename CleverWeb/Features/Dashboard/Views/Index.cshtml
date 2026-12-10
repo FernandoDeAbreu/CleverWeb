@@ -2,7 +2,6 @@
 @model DashboardViewModel
 @{
     ViewData["Title"] = "Painel";
-    var total = Model.SaldoCaixaDizimo + Model.SaldoCaixaOfertas + Model.SaldoCaixaMissao;
     var movimentoMaximo = Model.EntradasPorPeriodo.Concat(Model.SaidasPorPeriodo).DefaultIfEmpty(0).Max();
     int Altura(decimal valor, decimal maximo) => maximo > 0 ? (int)Math.Round(100 * valor / maximo) : 0;
     var saldos = new[]
@@ -21,7 +20,7 @@
 
     <section class="dashboard-summary" aria-label="Saldo em caixa">
         <span class="dashboard-summary__label">Saldo total em caixa</span>
-        <strong class="dashboard-summary__value">@total.ToString("C")</strong>
+        <strong class="dashboard-summary__value">@Model.SaldoCaixaTotal.ToString("C")</strong>
     </section>
 
     <div class="metric-grid metric-grid--three">
