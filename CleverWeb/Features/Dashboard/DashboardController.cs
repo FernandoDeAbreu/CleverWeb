@@ -65,7 +65,6 @@ namespace CleverWeb.Features.Home
             {
                 SaldoCaixaDizimo = await _caixaService.ObterSaldoAtualAsync(TipoContribuicao.Dízimo),
                 SaldoCaixaOfertas = await _caixaService.ObterSaldoAtualAsync(TipoContribuicao.Oferta),
-                SaldoCaixaMissao = await _caixaService.ObterSaldoAtualAsync(TipoContribuicao.Missão),
                 EntradasUltimosSeteDias = contribuicoesSeteDias.Sum(item => item.Valor),
                 SaidasUltimosSeteDias = despesasSeteDias.Sum(item => item.Valor),
                 Periodos = periodos.Select(periodo => periodo.ToString("dd/MM", CultureInfo.InvariantCulture)).ToList(),
