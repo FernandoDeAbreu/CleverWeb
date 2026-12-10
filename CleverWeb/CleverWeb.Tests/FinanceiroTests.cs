@@ -245,8 +245,8 @@ public class FinanceiroTests
         await db.SaveChangesAsync();
 
         db.Contribuicao.AddRange(
-            new Contribuicao { Membro = membro, CaixaID = caixa.Id, TipoContribuicao = TipoContribuicao.Oferta, DataPagamento = DateTime.Today, Valor = 30m },
-            new Contribuicao { Membro = membro, CaixaID = caixa.Id, TipoContribuicao = TipoContribuicao.Dízimo, DataPagamento = DateTime.Today.AddMonths(-2), Valor = 20m },
+            new Contribuicao { Membro = membro, CaixaID = caixa.Id, TipoContribuicao = TipoContribuicao.Oferta, FormaPagto = FormaPagto.Pix, DataPagamento = DateTime.Today, Valor = 30m },
+            new Contribuicao { Membro = membro, CaixaID = caixa.Id, TipoContribuicao = TipoContribuicao.Dízimo, FormaPagto = FormaPagto.Dinheiro, DataPagamento = DateTime.Today.AddMonths(-2), Valor = 20m },
             new Contribuicao { Membro = membro, CaixaID = outroCaixa.Id, TipoContribuicao = TipoContribuicao.Oferta, DataPagamento = DateTime.Today, Valor = 90m });
         await db.SaveChangesAsync();
 
@@ -254,7 +254,9 @@ public class FinanceiroTests
         var controller = new CaixaController(caixas);
         var movimento = Assert.IsType<RelatorioMovimentoCaixaViewModel>(Assert.IsType<ViewResult>(controller.Movimento(caixa.Id)).Model);
         Assert.Equal(TipoContribuicao.Oferta, movimento.Caixa.TipoContribuicao);
-        Assert.Equal(new[] { 20m, 30m }, movimento.Lista.Select(item => item.Valor).OrderBy(valor => valor));
+        Assert.Collection(movimento.Lista.OrderBy(item => item.Valor),
+            item => { Assert.Equal(20m, item.Valor); Assert.Equal(FormaPagto.Dinheiro, item.FormaPagto); },
+            item => { Assert.Equal(30m, item.Valor); Assert.Equal(FormaPagto.Pix, item.FormaPagto); });
         Assert.IsType<NotFoundResult>(controller.Movimento(0));
         Assert.IsType<NotFoundResult>(controller.ExportarPdf(0));
     }
@@ -267,14 +269,24 @@ public class FinanceiroTests
         await using var db = banco.Abrir(1);
         var contribuicao = await CriarDizimo(db);
         var (contribuicoes, _, _) = Servicos(db);
-        var controller = new ContribuicaoController(contribuicoes, db, BancoTeste.Mapper, new AcessoTeste(1));
+        var controller = new ContribuicaoController(contribuicoes, db, BancoTeste.Mapper, new AcessoTeste(1))
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
 
         var pdf = Assert.IsType<FileContentResult>(await controller.ImprimirComprovante(contribuicao.Id));
         Assert.Equal("application/pdf", pdf.ContentType);
         Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(pdf.FileContents, 0, 5));
+        Assert.Equal($"Recibo-{contribuicao.Id}.pdf", pdf.FileDownloadName);
+
+        var termico = Assert.IsType<FileContentResult>(await controller.ImprimirComprovante(contribuicao.Id, termico: true));
+        Assert.Equal("application/pdf", termico.ContentType);
+        Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(termico.FileContents, 0, 5));
+        Assert.Equal($"inline; filename=\"Recibo-{contribuicao.Id}-80mm.pdf\"", controller.Response.Headers.ContentDisposition.ToString());
 
         await contribuicoes.Estornar(contribuicao.Id, "Lançamento registrado em duplicidade");
         Assert.IsType<NotFoundResult>(await controller.ImprimirComprovante(contribuicao.Id));
+        Assert.IsType<NotFoundResult>(await controller.ImprimirComprovante(contribuicao.Id, termico: true));
         Assert.IsType<NotFoundResult>(await controller.Comprovante(contribuicao.Id));
         Assert.IsType<NotFoundResult>(await controller.ImprimirComprovante(0));
     }
@@ -364,6 +376,7 @@ public class FinanceiroTests
         var movimento = Assert.Single(caixas.ObterRelatorio(Filtro(TipoContribuicao.Oferta)).Lista);
         Assert.Equal(-14.90m, movimento.Valor);
         Assert.Equal("Fornecedor indisponível", movimento.Origem);
+        Assert.Null(movimento.FormaPagto);
     }
 
     private static FiltroMovimentoCaixaViewModel Filtro(TipoContribuicao tipo) => new()

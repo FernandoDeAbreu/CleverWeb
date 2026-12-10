@@ -152,10 +152,17 @@ namespace CleverWeb.Features.Contribuicao
             return View(contribuicao);
         }
 
-        public async Task<IActionResult> ImprimirComprovante(int id)
+        public async Task<IActionResult> ImprimirComprovante(int id, bool termico = false)
         {
-            var document = await _contribuicaoService.ImprimirComprovante(id);
-            return document == null ? NotFound() : File(document, "application/pdf", $"Recibo-{id}.pdf");
+            var document = await _contribuicaoService.ImprimirComprovante(id, termico);
+            if (document == null)
+                return NotFound();
+
+            if (!termico)
+                return File(document, "application/pdf", $"Recibo-{id}.pdf");
+
+            Response.Headers.ContentDisposition = $"inline; filename=\"Recibo-{id}-80mm.pdf\"";
+            return File(document, "application/pdf");
         }
 
         [HttpGet]

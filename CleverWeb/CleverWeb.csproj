@@ -27,6 +27,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Data/Reports/Assets/logo-comadesma.png" LogicalName="Relatorios.logo-comadesma.png" />
+    <EmbeddedResource Include="Data/Reports/Assets/logo-cgadb.png" LogicalName="Relatorios.logo-cgadb.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include=".github\workflows\deploy.yml" />
   </ItemGroup>
 
