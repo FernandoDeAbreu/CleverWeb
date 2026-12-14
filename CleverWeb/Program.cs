@@ -3,6 +3,7 @@ using CleverWeb.Features.Auth.Services;
 using CleverWeb.Features.Caixa.Services;
 using CleverWeb.Features.Contribuicao.Services;
 using CleverWeb.Features.Despesa.Services;
+using CleverWeb.Features.Membro.Services;
 using CleverWeb.Features.Membro.Validators;
 using CleverWeb.Features.Users.Services;
 using CleverWeb.Infrastructure.ViewLocation;
@@ -77,6 +78,7 @@ builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<ContribuicaoService>();
 builder.Services.AddScoped<DespesaService>();
 builder.Services.AddScoped<RecorrenciaDespesaService>();
+builder.Services.AddScoped<ImportacaoMembrosService>();
 builder.Services.AddScoped<CaixaService>();
 builder.Services.AddHostedService<RecorrenciaDespesaJob>();
 

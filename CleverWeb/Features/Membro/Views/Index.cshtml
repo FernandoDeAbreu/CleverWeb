@@ -11,7 +11,13 @@
 
             <h1 class="page-title">Membros</h1>
         </div>
-        <a asp-action="Create" class="btn btn-primary btn-icon"><i class="bi bi-plus-lg" aria-hidden="true"></i> Novo membro</a>
+        <div class="page-actions">
+            @if (User.HasClaim("is_global_admin", "true"))
+            {
+                <a asp-action="Importar" class="btn btn-outline-secondary btn-icon"><i class="bi bi-upload" aria-hidden="true"></i> Importar membros</a>
+            }
+            <a asp-action="Create" class="btn btn-primary btn-icon"><i class="bi bi-plus-lg" aria-hidden="true"></i> Novo membro</a>
+        </div>
     </div>
 
     <div class="card-panel">
