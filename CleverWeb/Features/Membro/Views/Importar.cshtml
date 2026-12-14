@@ -1,0 +1,100 @@
+@using CleverWeb.Features.Membro.ViewModels
+@model ImportacaoMembrosViewModel
+
+@{
+    ViewData["Title"] = "Importar membros";
+}
+
+<div class="page-shell">
+    <header class="section-header">
+        <h1 class="page-title">Importar membros</h1>
+        <div class="page-actions">
+            <a asp-action="Index" class="btn btn-outline-secondary">Voltar</a>
+            <a asp-action="ModeloImportacao" class="btn btn-outline-secondary btn-icon"><i class="bi bi-download" aria-hidden="true"></i> Baixar modelo CSV</a>
+        </div>
+    </header>
+
+    <section class="form-card">
+        <form asp-action="Importar" method="post" enctype="multipart/form-data">
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+            }
+            <div class="form-grid">
+                <div>
+                    <label for="tenantId" class="form-label">Congregação</label>
+                    <select id="tenantId" name="tenantId" asp-items="Model.Congregacoes" class="form-select" required>
+                        <option value="">Selecione a congregação</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="arquivo" class="form-label">Arquivo CSV</label>
+                    <input id="arquivo" name="arquivo" type="file" class="form-control" accept=".csv,text/csv" aria-describedby="ajuda-arquivo" required />
+                    <div class="form-text" id="ajuda-arquivo">Use CSV UTF-8 e datas no formato DD/MM/AAAA. O telefone é opcional.</div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Gerar prévia</button>
+            </div>
+        </form>
+    </section>
+
+    @if (Model.Previa is { } previa)
+    {
+        <section class="card-panel" aria-labelledby="previa-membros">
+            <div class="card-panel__header">
+                <div>
+                    <h2 id="previa-membros">Prévia da importação</h2>
+                    <span class="card-panel__meta">@Model.Congregacao</span>
+                </div>
+                <span class="card-panel__meta">@previa.Novos.Count novos · @previa.Pendencias.Count pendentes</span>
+            </div>
+
+            @if (previa.Novos.Count > 0)
+            {
+                <details class="card-body border-bottom">
+                    <summary>Conferir membros novos</summary>
+                    <div class="table-responsive mt-2">
+                        <table class="table data-table mb-0">
+                            <thead><tr><th scope="col">Linha</th><th scope="col">Nome</th><th scope="col">Nascimento</th><th scope="col">Telefone</th></tr></thead>
+                            <tbody>
+                                @foreach (var membro in previa.Novos)
+                                {
+                                    <tr><td>@membro.Linha</td><td>@membro.Nome</td><td>@membro.Nascimento.ToString("dd/MM/yyyy")</td><td>@membro.Telefone</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            }
+
+            @if (previa.Pendencias.Count > 0)
+            {
+                <details class="card-body border-bottom" open>
+                    <summary>Revisar linhas pendentes</summary>
+                    <div class="table-responsive mt-2">
+                        <table class="table data-table mb-0">
+                            <thead><tr><th scope="col">Linha</th><th scope="col">Nome</th><th scope="col">Motivo</th></tr></thead>
+                            <tbody>
+                                @foreach (var pendencia in previa.Pendencias)
+                                {
+                                    <tr><td>@pendencia.Linha</td><td>@pendencia.Nome</td><td>@pendencia.Motivo</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            }
+
+            @if (Model.LoteId is { } loteId)
+            {
+                <div class="card-panel__footer">
+                    <form asp-action="ConfirmarImportacao" method="post">
+                        <input type="hidden" name="loteId" value="@loteId" />
+                        <button type="submit" class="btn btn-primary">Cadastrar @previa.Novos.Count @(previa.Novos.Count == 1 ? "membro novo" : "membros novos")</button>
+                    </form>
+                </div>
+            }
+        </section>
+    }
+</div>

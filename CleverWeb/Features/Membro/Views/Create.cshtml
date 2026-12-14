@@ -1,3 +1,4 @@
+@using CleverWeb.Features.Membro.Validators
 @model MembroViewModel
 @{
     ViewData["Title"] = "Novo membro";
@@ -24,7 +25,7 @@
                 }
                 <div class="form-grid__wide">
                     <label asp-for="Nome" class="form-label"></label>
-                    <input asp-for="Nome" class="form-control" maxlength="25" />
+                    <input asp-for="Nome" class="form-control" maxlength="@MembroValidator.LimiteNome" />
                     <span asp-validation-for="Nome" class="text-danger small"></span>
                 </div>
                 <div>

@@ -10,7 +10,7 @@ namespace CleverWeb.Features.Membro
 {
 
     [Authorize]
-    public class MembroController : Controller
+    public partial class MembroController : Controller
     {
         private readonly CleverDbContext _db;
         private readonly IMapper _mapper;
